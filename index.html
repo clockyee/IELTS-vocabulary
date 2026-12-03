@@ -6,13 +6,25 @@ table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;bo
 @media(max-width:650px){.markcol{width:50px}.cuecol{width:calc(49% - 49px)}td,th{padding-left:5px;padding-right:5px}td:first-child,td:last-child{padding-left:2px;padding-right:2px}th:first-child,th:last-child{font-size:12px}.movement button{padding-inline:9px;font-size:14px}.bar,main{padding-inline:max(10px,env(safe-area-inset-left))}.bar{min-height:49px}main{padding-top:12px}}
 @media(prefers-color-scheme:dark){:root{--paper:#151a19;--ink:#e8ebe7;--muted:#b5bfb8;--rule:#39433e;--wash:#222b26;--blue:#a3caf0;--bluewash:#233447;--red:#efaa99;--redwash:#422b27;--green:#92d6ac;--greenwash:#233d30}}
 @media print{header,.controls,.studyline,.panel,.bottom,#storage-warning,.mark,#detail{display:none!important}main{padding:0}th{position:static}.markcol{width:2%}th:first-child,th:last-child{font-size:0}tr{break-inside:avoid}.answer{color:black}}
+
+#direction button[aria-pressed=true]{background:var(--blue);color:var(--paper)}
+.studyline .segments button{min-height:44px;white-space:nowrap}
+.summary{margin:1px 0;justify-content:flex-start}
+.summary #undo{margin-left:auto;font-size:13px;padding:0 6px}
+@media(max-width:420px){.studyline .segments button{padding-inline:9px}}
+@media print{.summary #undo{display:none}}
 </style></head>
 <body><header><div class="bar"><h1>雅思背词本</h1><nav aria-label="栏目"><button aria-current="page" data-tab="practice">背词</button><button data-tab="reading">阅读</button><button data-tab="library">资料</button></nav></div></header>
 <main><section id="practice">
 <div class="controls"><label class="deck"><span class="sr">词表</span><select id="deck"></select></label><button id="tools-toggle" aria-expanded="false" aria-controls="tools">选项</button></div>
-<div id="tools" class="panel" hidden><label>搜索<input type="search" id="query" placeholder="词条、释义或章节"></label><label>练习方向<select id="direction"><option value="zh">中文想英文</option><option value="en">英文想中文</option></select></label><label>范围<select id="filter"><option value="all">全部</option><option value="miss">上次没记住</option><option value="unseen">还没测过</option><option value="hit">上次记住</option></select></label><div class="toolbuttons"><button id="restart">新一轮 · 按难度重排</button><button id="shuffle">乱序练习</button><button id="print">打印本组</button></div><small>首轮根据复习重点和拼写长度排序。新一轮优先复习上次没记住的词。</small></div>
-<div class="studyline"><div role="group" aria-label="背诵方式" class="segments"><button id="list-mode" aria-pressed="true">整组背</button><button id="step-mode" aria-pressed="false">逐词回顾</button></div><button class="quiet" id="undo" disabled>撤销上次</button></div>
-<div class="summary"><span id="group-number"></span><span id="score"></span></div>
+<div id="tools" class="panel" hidden><label>搜索<input type="search" id="query" placeholder="词条、释义或章节"></label><label>范围<select id="filter"><option value="all">全部</option><option value="miss">上次没记住</option><option value="unseen">还没测过</option><option value="hit">上次记住</option></select></label><div class="toolbuttons"><button id="restart">新一轮 · 按难度重排</button><button id="shuffle">乱序练习</button><button id="print">打印本组</button></div><small>首轮根据复习重点和拼写长度排序。新一轮优先复习上次没记住的词。</small></div>
+<div class="studyline">
+  <div id="direction" class="segments" role="group" aria-label="翻译方向">
+    <button type="button" data-direction="zh" aria-pressed="true">中译英</button>
+    <button type="button" data-direction="en" aria-pressed="false">英译中</button>
+  </div>
+  <div role="group" aria-label="背诵方式" class="segments"><button id="list-mode" aria-pressed="true">整组背</button><button id="step-mode" aria-pressed="false">逐词回顾</button></div></div>
+<div class="summary"><span id="group-number"></span><span id="score"></span><button class="quiet" id="undo" disabled>撤销上次</button></div>
 <table id="words"><colgroup><col class="markcol"><col class="cuecol"><col><col class="markcol"></colgroup><thead><tr><th scope="col">没记住</th><th scope="col" id="cue-head">中文</th><th scope="col" id="answer-head">英文 · 点开 / 收起</th><th scope="col">记住</th></tr></thead><tbody></tbody></table>
 <p id="empty" hidden>这份词表中没有符合条件的词。</p>
 <div class="bottom"><div class="movement"><button id="prev">上一组</button><button id="group-hide">收起答案</button><button id="add" class="primary" hidden>加一个词</button><button id="next">下一组</button></div><div id="feedback" aria-live="polite"></div></div>
@@ -32,7 +44,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;bo
 <p>2. 左侧 × 表示没记住，右侧 ✓ 表示记住。每次回忆都可以标记，点“撤销上次”可改正误触。</p>
 <p>3. 点“加一个词”，从第一行重新背。最多累加到 20 个，再换下一组。</p>
 <p>4. 一组背完，间隔约一小时、再过两小时、睡前和次日分别回忆。新一轮在“选项”里按难度重排，先重测上次没记住的词。</p>
-<p>5. 用纸练时，在 A4 上不同位置写下正确英文，默念中文义，再加入下一个词。每加一个词就回头看之前的英文，尝试回忆意思。网页可在“选项”里切到“英文想中文”练同一方向。</p>
+<p>5. 用纸练时，在 A4 上不同位置写下正确英文，默念中文义，再加入下一个词。每加一个词就回头看之前的英文，尝试回忆意思。网页点词表上方的“英译中”练同一方向，反向练习点“中译英”。</p>
 <h3>每天 2–3 小时</h3>
 <p>第 1 天和第 2 天各学第 11 章 60 词。第 3 天学第 5 章 60 词。第 4 天学第 3 章 40 词和第 4 章 20 词。第 5 天按组重测前四天的 240 词。</p>
 <p>每天可用 15 分钟复测旧词，45 分钟学习新词，25 分钟穿插回忆，20 分钟读两篇短文，10 分钟听写，睡前再用 5 分钟复测最难的词。隔天回忆仍顺利且有余力时，可打开当天 40 个扩展词。</p>
@@ -221,6 +233,9 @@ function refreshSummary() {
   byId('step-mode').setAttribute('aria-pressed',session.mode==='step');
 }
 function renderTable() {
+  for (const button of byId('direction').querySelectorAll('[data-direction]')) {
+    button.setAttribute('aria-pressed', String(session.direction === button.dataset.direction));
+  }
   byId('cue-head').textContent=session.direction==='zh'?'中文':'英文';
   byId('answer-head').textContent=(session.direction==='zh'?'英文':'中文')+' · 点开 / 收起';
   byId('words').tBodies[0].innerHTML=visibleGroup().map(id=>'<tr data-id="'+id+'">'+rowMarkup(id)+'</tr>').join('');
@@ -260,7 +275,19 @@ byId('tools-toggle').onclick=()=>{
   byId('tools-toggle').setAttribute('aria-expanded',!byId('tools').hidden);
 };
 byId('deck').onchange=e=>{session.deck=e.target.value;session.filter='all';session.query='';byId('filter').value='all';byId('query').value='';assemble();announce('');};
-byId('direction').onchange=e=>{session.direction=e.target.value;recalculate();assemble();announce('');};
+byId('direction').addEventListener('click', event => {
+  const button = event.target.closest('button[data-direction]');
+  if (!button || button.dataset.direction === session.direction) return;
+  session.direction = button.dataset.direction;
+  recalculate();
+  if (session.filter === 'all') {
+    resetAnswers('');
+  } else {
+    // A result-based filter has a different set of words in each direction.
+    assemble(session.sort);
+  }
+  announce('已切换到' + button.textContent);
+});
 byId('query').oninput=e=>{session.query=e.target.value;assemble();};
 byId('filter').onchange=e=>{session.filter=e.target.value;assemble();announce('');};
 byId('restart').onclick=()=>{assemble();announce('本轮已按难度重排');};
@@ -336,11 +363,12 @@ function restore(){
   if(saved && decks.has(saved.deck) && ['zh','en'].includes(saved.direction)){
     for(const field of ['direction','deck'])session[field]=saved[field];
     if(['step','list'].includes(saved.mode))session.mode=saved.mode;
+    if (saved.sort === 'shuffle') session.sort = 'shuffle';
     if(['all','hit','miss','unseen'].includes(saved.filter))session.filter=saved.filter;
     if(typeof saved.query==='string')session.query=saved.query;
   }
   recalculate();
-  for(const [id,value] of Object.entries({deck:session.deck,query:session.query,direction:session.direction,filter:session.filter}))byId(id).value=value;
+  for(const [id,value] of Object.entries({deck:session.deck,query:session.query,filter:session.filter}))byId(id).value=value;
   const validIds=new Set(decks.get(session.deck));
   if(saved && Array.isArray(saved.order) && saved.order.every(id=>validIds.has(id)) && saved.order.length===new Set(saved.order).size){
     activeOrder=saved.order;session.page=Math.min(Math.max(0,Number(saved.page)||0),Math.max(0,Math.ceil(activeOrder.length/pageSize)-1));
