@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>雅思听写本 · Section 1</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="dictation.css">
+  <link rel="stylesheet" href="dictation.css?v=2">
 </head>
 <body>
   <header class="header">
@@ -16,6 +16,7 @@
         <button data-mode="test" aria-current="page">听写测试</button>
         <button data-mode="learn">循环记忆</button>
         <button data-mode="errors">错题本<span id="badge"></span></button>
+        <button data-mode="history">学习记录</button>
       </nav>
       <a class="library" href="vocabulary.html"><i data-icon="book"></i>词汇资料</a>
     </div>
@@ -36,6 +37,15 @@
         </div>
         <button class="outline" id="to-errors" hidden>返回错题本</button>
       </div>
+      <div class="pace">
+        <span id="time-label"></span>
+        <button id="manage" hidden>筛选熟词</button>
+      </div>
+      <div id="finished" class="sheet" hidden>
+        <h2 id="finish-title"></h2><p id="finish-note"></p>
+        <button class="outline" id="redo">重练本组</button>
+        <button class="primary" id="finish-next">下一组</button>
+      </div>
       <div id="intro" hidden>
         <div class="word-block">
           <div class="learn-label" id="learn-label"></div>
@@ -44,11 +54,12 @@
           <p id="new-note" hidden></p>
         </div>
         <div class="learn-actions">
-          <button id="memorised" class="primary"><i data-icon="check"></i>已记住，开始听写</button>
+          <button id="memorised" class="primary"><i data-icon="check"></i>开始回顾</button>
           <span id="learn-explain"></span>
+          <button id="known-new">已掌握，跳过此词</button>
         </div>
       </div>
-      <div class="sheet">
+      <div class="sheet" id="exercise">
         <div class="transport" id="transport">
           <div class="playback">
             <button class="primary" id="play" disabled>开始听写</button>
@@ -95,20 +106,43 @@
         <button id="review" class="primary"><i data-icon="play"></i>重听错题</button>
       </div>
       <div class="filters">
-        <button id="pending" aria-pressed="true"></button><button id="all" aria-pressed="false"></button>
+        <button id="pending" aria-pressed="true"></button><button id="all" aria-pressed="false"></button><button id="known" aria-pressed="false"></button>
       </div>
       <div class="sheet">
+        <div id="schedule-note"></div>
         <div id="empty" hidden></div>
         <table id="error-table">
-          <thead><tr><th>原词和释义</th><th>上次错答</th><th>对 / 错</th><th>重听</th></tr></thead>
+          <thead><tr id="error-head"></tr></thead>
           <tbody id="error-rows"></tbody>
         </table>
       </div>
-      <p class="foot">连续答对两次后，词条从「待复习」移除，仍可在「全部错词」查看。每次优先重听错误率高的词，最多 20 个。</p>
+      <details class="help"><summary>复习时间怎么算？</summary>
+        <p>答错后 10 分钟复习。到期后听写正确，再隔 1、2、4、7、14、30 天复习，之后每 30 天一次。累计错 3 次的词先隔 5 分钟和 4 小时，再进入按天复习。</p>
+        <p>任何一次答错都从头排。提前重练和带中文提示的回顾会记录对错，答对不延后复习。每次最多 20 题。标为已掌握可暂停出题，恢复时保留原记录。</p>
+      </details>
     </section>
+    <section id="history" hidden>
+      <div class="heading"><div><div class="chapter">CHAPTER 11 <span>/</span> SECTION 1</div><h1>学习记录</h1></div></div>
+      <div id="recent" class="sheet"></div>
+      <div id="forecast">
+        <h2>各组用时预估</h2>
+        <p id="basis"></p><p id="plan"></p>
+        <div class="sheet"><table><thead><tr><th>组别</th><th>待练词</th><th>循环一组</th><th>听写一遍</th></tr></thead>
+        <tbody id="estimates"></tbody></table></div>
+        <p class="foot">按当前语速、填写间隔、录音长度和拼写长度估算。循环用时含重复拼写，不含额外错题复习。点组号进入循环记忆。</p>
+      </div>
+    </section>
+    <dialog id="word-list" aria-labelledby="list-title">
+      <form method="dialog"><header><h2 id="list-title">筛选熟词</h2><button value="cancel">取消</button></header>
+      <p>勾选熟词后，听写、循环记忆和错题复习都会跳过。可以随时取消勾选。</p>
+      <div id="choices"></div>
+      <footer><span id="savings"></span><button class="primary" value="save">保存</button></footer></form>
+    </dialog>
+    <div id="undo-bar" role="status" hidden><span id="undo-message"></span><button id="undo-known">撤销</button></div>
     <noscript>请启用 JavaScript 以播放录音和批改听写。</noscript>
   </main>
   <audio id="audio" preload="auto" playsinline></audio>
-  <script src="dictation.js"></script>
+  <script src="practice.js?v=2"></script>
+  <script src="dictation.js?v=2"></script>
 </body>
 </html>
