@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>雅思听写本 · Section 1</title>
+  <title>雅思听写本</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="dictation.css?v=2">
+  <link rel="stylesheet" href="dictation.css?v=3">
 </head>
 <body>
   <header class="header">
@@ -16,7 +16,7 @@
         <button data-mode="test" aria-current="page">听写测试</button>
         <button data-mode="learn">循环记忆</button>
         <button data-mode="errors">错题本<span id="badge"></span></button>
-        <button data-mode="history">学习记录</button>
+        <button data-mode="history">学习总览</button>
       </nav>
       <a class="library" href="vocabulary.html"><i data-icon="book"></i>词汇资料</a>
     </div>
@@ -24,10 +24,14 @@
   <main class="wrap">
     <div id="notice" role="status" hidden></div>
     <div id="loading">正在读取词库和原声…</div>
+    <div id="scope" hidden>
+      <label class="picker"><select id="chapter" aria-label="选择章节 Chapter"></select><i data-icon="down"></i></label>
+      <label class="picker"><select id="section" aria-label="选择小节 Section 或 Test"></select><i data-icon="down"></i></label>
+      <span id="scope-count"></span>
+    </div>
     <section id="work" hidden>
       <div class="heading">
         <div>
-          <div class="chapter">CHAPTER 11 <span>/</span> SECTION 1</div>
           <h1 id="title"></h1>
         </div>
         <div class="groups" id="groups">
@@ -102,7 +106,7 @@
     </section>
     <section id="mistakes" hidden>
       <div class="heading">
-        <div><div class="chapter">CHAPTER 11 <span>/</span> SECTION 1</div><h1>错题本</h1></div>
+        <div><h1>错题本</h1></div>
         <button id="review" class="primary"><i data-icon="play"></i>重听错题</button>
       </div>
       <div class="filters">
@@ -122,7 +126,37 @@
       </details>
     </section>
     <section id="history" hidden>
-      <div class="heading"><div><div class="chapter">CHAPTER 11 <span>/</span> SECTION 1</div><h1>学习记录</h1></div></div>
+      <div class="heading">
+        <h1>学习总览</h1>
+        <div class="view-switch" aria-label="总览内容">
+          <button data-view="map" aria-pressed="true">分组进度</button>
+          <button data-view="times" aria-pressed="false">本节用时</button>
+          <button data-view="backup" aria-pressed="false">进度备份</button>
+        </div>
+      </div>
+      <div id="map">
+        <div class="map-key">
+          <strong id="summary"></strong>
+          <div id="legend"><span data-tone="none">未练</span><span data-tone="great">全对</span><span data-tone="low">≤10%</span><span data-tone="mid">≤30%</span><span data-tone="high">&gt;30%</span></div>
+        </div>
+        <p class="guide">每格一组，组号下方是最近一次的错词率。右上角有圆点表示只批了部分题。点格子查看详情或开始练习。</p>
+        <div id="matrix"></div>
+        <p class="guide">错词率 = 错题数 ÷ 本次已批题数。听写测试和循环记忆取最近一次，未播放的题不计入。错题重听单独记录。</p>
+      </div>
+      <div id="backup" class="sheet" hidden>
+        <h2>在手机和电脑间转移进度</h2>
+        <p>进度保存在当前设备的这个浏览器中。换设备、换浏览器或清除网站数据前，先导出备份。在另一台设备上打开本页，导入同一个文件。</p>
+        <div class="backup-actions">
+          <button id="export" class="primary">导出进度</button>
+          <button id="import" class="outline">导入进度</button>
+          <input id="file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="backup-message" role="status"></p>
+        <button id="resume-import" class="outline" hidden></button>
+        <p>包含所有章节的作答、错题、熟词标记和练习位置。导入时合并成绩并去重，草稿和熟词列表采用最近保存的版本。文件只在本机读取。</p>
+      </div>
+      <div id="times" hidden>
+      <p id="time-scope"></p>
       <div id="recent" class="sheet"></div>
       <div id="forecast">
         <h2>各组用时预估</h2>
@@ -131,7 +165,15 @@
         <tbody id="estimates"></tbody></table></div>
         <p class="foot">按当前语速、填写间隔、录音长度和拼写长度估算。循环用时含重复拼写，不含额外错题复习。点组号进入循环记忆。</p>
       </div>
+      </div>
     </section>
+    <dialog id="detail" aria-labelledby="group-title">
+      <form method="dialog">
+        <header><h2 id="group-title"></h2><button>关闭</button></header>
+        <p id="group-rate"></p><p id="group-summary"></p>
+        <footer><button type="button" id="map-learn" class="outline">循环记忆</button><button type="button" id="map-test" class="primary">听写测试</button></footer>
+      </form>
+    </dialog>
     <dialog id="word-list" aria-labelledby="list-title">
       <form method="dialog"><header><h2 id="list-title">筛选熟词</h2><button value="cancel">取消</button></header>
       <p>勾选熟词后，听写、循环记忆和错题复习都会跳过。可以随时取消勾选。</p>
@@ -142,7 +184,8 @@
     <noscript>请启用 JavaScript 以播放录音和批改听写。</noscript>
   </main>
   <audio id="audio" preload="auto" playsinline></audio>
-  <script src="practice.js?v=2"></script>
-  <script src="dictation.js?v=2"></script>
+  <script src="practice.js?v=3"></script>
+  <script src="progress.js?v=3"></script>
+  <script src="dictation.js?v=3"></script>
 </body>
 </html>

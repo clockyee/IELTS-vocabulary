@@ -53,12 +53,12 @@ const Practice = (() => {
     }
     return runs.sort((a,b)=>b.end-a.end);
   }
-  // Model playback from actual compressed bytes (40 kbps). Include a small
+  // Model playback from actual compressed bytes at each lesson’s bit rate. Include a small
   // allowance for revealing the new word and moving past the result sheet.
   function model(words,speed,gap) {
     function cost(id,rate=speed,wait=gap) {
       const w=words.get(id);
-      const seconds=w.clips[0].size/5000/rate;
+      const seconds=w.clips[0].size/((w.kbps||40)*125)/rate;
       return 1000*(seconds+wait+0.10*Math.max(0,w.word.length-10));
     }
     function weight(a) {

@@ -316,3 +316,80 @@ summary{cursor:pointer}
 #plan{line-height:1.65;font-size:14px;margin-bottom:14px}
 #basis{margin-bottom:7px}
 #choices label{-webkit-tap-highlight-color:transparent}
+
+/* Section picker and group overview */
+#scope{display:flex;align-items:center;gap:10px;margin:24px 0 0}
+#scope select{width:100%;min-height:40px}
+#scope .picker{min-height:40px}
+#scope-count,#time-scope,.guide,#backup p,#group-summary{font-size:14px;color:#51637a;line-height:1.65}
+#scope-count{margin-left:auto}
+#work .heading,#mistakes .heading{margin-top:14px}
+.heading h1{margin:0}
+.busy main{cursor:wait}
+.busy main [inert]{opacity:.5}
+.view-switch{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.view-switch button{padding-inline:12px;color:#536276;border-bottom:2px solid transparent}
+.view-switch [aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+#time-scope,.guide{margin:8px 0 14px}
+.map-key,#legend,.block h2,.map-row,#detail header,#detail footer,.backup-actions{display:flex;align-items:center}
+.map-key,.block h2,#detail header{justify-content:space-between}
+.map-key{gap:8px;flex-wrap:wrap}
+.map-key strong{font-size:16px;font-weight:600}
+#legend{font-size:13px;gap:14px;flex-wrap:wrap;color:#45556a}
+#legend span{display:flex;align-items:center;gap:5px}
+#legend span::before{content:'';background:var(--tone);width:13px;height:13px;border-radius:3px}
+[data-tone=none]{--tone:#ebeff4;--number:#53657b}
+[data-tone=great]{--tone:#127556;--number:white}
+[data-tone=low]{--tone:#a1debd;--number:#114535}
+[data-tone=mid]{--tone:#f9d28d;--number:#6a4000}
+[data-tone=high]{--tone:#b84438;--number:white}
+.block{padding:16px 20px 18px;margin-bottom:16px}
+.block h2,#backup h2,#detail h2{font-size:17px;font-weight:630}
+.block h2{margin-bottom:10px}
+.block h2 span{font-size:13px;color:var(--muted);font-weight:500}
+.map-row{gap:10px;padding-block:4px}
+.row-label{font-size:14px;flex:0 0 110px;font-weight:540}
+.row-label button{display:block;color:var(--blue);font-size:13px;min-height:30px}
+.squares{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;flex:1}
+.square{position:relative;min-height:38px;border-radius:6px;font-size:12px;font-weight:600;background:var(--tone);color:var(--number)}
+.square:not([data-tone=none]){flex-direction:column;gap:0;line-height:1.25}
+.square:not([data-tone=none])::before{content:attr(data-no);font-size:10px;font-weight:450}
+.square.partial::after{position:absolute;content:'';top:3px;right:3px;border-radius:50%;background:var(--number);width:4px;height:4px}
+@media(hover:hover){button.square:hover:enabled{color:var(--number);outline:2px solid var(--blue);outline-offset:1px}}
+#detail{width:min(390px,92%);border:0;border-radius:16px;color:var(--ink);padding:15px 22px 22px}
+#detail::backdrop{background:#101e315e}
+#detail header button{color:var(--muted);padding-left:8px}
+#group-rate{font-size:23px;font-weight:620;margin:18px 0 6px}
+#group-summary{white-space:pre-line}
+#detail footer,.backup-actions{margin-top:22px;gap:10px}
+#detail footer button{flex:1}
+#backup{padding:22px;max-width:740px}
+#backup p{margin-top:12px}
+#backup-message:not(:empty){color:var(--blue)}
+@media(max-width:740px){
+  #scope{margin-top:14px;gap:7px}
+  #scope select{font-size:14px;padding-left:10px;padding-right:26px}
+  #scope-count{font-size:12px;white-space:nowrap}
+  #work .heading,#mistakes .heading{margin-top:12px}
+  #history .heading{display:block;margin:18px 0 14px}
+  .view-switch{margin-top:6px}
+  .view-switch button{padding:0;flex:1}
+  #legend{gap:10px;font-size:12px}
+  #legend span{gap:3px}
+  .guide{font-size:13px;margin-bottom:12px}
+  .block{padding:12px;margin-bottom:12px}
+  .block h2{font-size:16px;margin-bottom:4px}
+  .map-row{align-items:flex-start;gap:6px;padding-block:8px}
+  .map-row+.map-row{border-top:1px solid #edf0f5}
+  .row-label{flex-basis:68px;font-size:13px;padding-top:9px}
+  .squares{gap:5px;grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}
+  .square{min-height:40px}
+  #backup{padding:16px}
+}
+@media(max-width:370px){
+  #scope-count{display:none}
+  #scope .picker{flex:1}
+  #legend{gap:6px}
+  #detail{padding-inline:14px}
+  #detail h2{font-size:15px}
+}

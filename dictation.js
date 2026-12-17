@@ -20,7 +20,7 @@ function icon(name) {
 }
 document.querySelectorAll('[data-icon]').forEach(el => el.outerHTML = icon(el.dataset.icon));
 
-const key = 'ielts.11.1.dictation.v1.';
+let catalog, lesson, key, historyView='map';
 const groupSize = 20;
 const audio = $('audio');
 const stats = new Map();
@@ -58,22 +58,17 @@ function warnStorage() {
   storageWarning = true;
   notice('浏览器无法保存进度。当前页面仍可继续练习。');
 }
-function read(name) {
-  try { return JSON.parse(localStorage.getItem(key+name)); }
-  catch { return null; }
-}
-function write(name, value) {
-  try { localStorage.setItem(key+name, JSON.stringify(value)); }
-  catch { warnStorage(); }
-}
+function read(name) { return Progress.get(key+name); }
+function write(name,value) { return Progress.put(key+name,value); }
 function saveDraft() {
   if (!current) return;
   clock.flush(performance.now());
+  current.updatedAt=Date.now();
   drafts.set(currentKey, current);
   write(currentKey, current);
 }
 function saveSettings() {
-  write('settings', {mode, groupIndex, speed: $('speed').value, gap: $('gap').value});
+  write('settings', {mode, groupIndex,updatedAt:Date.now(), speed: $('speed').value, gap: $('gap').value});
 }
 function statsFor(id) {
   return stats.get(id) || Practice.blank();
@@ -95,14 +90,8 @@ function updateStats() {
   updateBadge();
 }
 function readHistory() {
-  try {
-    for (let i=0; i<localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k?.startsWith(key+'result.')) continue;
-      const result = read(k.slice(key.length));
-      if (result?.rows) attempts.set(result.id,result);
-    }
-  } catch { warnStorage(); }
+  attempts.clear();
+  for(const a of Progress.grades(lesson.code))attempts.set(a.id,a);
   updateStats();
 }
 function rank(id) {
@@ -185,6 +174,7 @@ function choose(nextMode, nextGroup=groupIndex) {
   freeze();
   stopAudio();
   saveDraft();
+  if(nextMode==='history' && mode!=='history')historyView='map';
   mode = nextMode;
   groupIndex = nextGroup;
   current = null;
@@ -478,7 +468,12 @@ function render(){
   $('work').hidden=isErrors || mode==='history';
   $('history').hidden=mode!=='history';
   $('mistakes').hidden=true;
-  if(mode==='history'){renderHistory();return;}
+  $('scope').hidden=mode==='history' && historyView!=='times';
+  if(mode==='history'){
+    document.body.dataset.phase='history';
+    renderOverview();
+    return;
+  }
   $('mistakes').hidden=!isErrors;
   document.body.dataset.phase=isErrors?'errors':current.phase;
   if(isErrors){renderErrors();return;}
@@ -580,6 +575,12 @@ function bind() {
   document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{
     if (btn.dataset.mode!==mode) choose(btn.dataset.mode);
   }));
+  $('chapter').onchange=()=>{
+    const next=catalog.find(l=>l.chapter===Number($('chapter').value));
+    switchLesson(next.code,mode==='review'?'errors':mode);
+  };
+  $('section').onchange=()=>switchLesson($('section').value,mode==='review'?'errors':mode);
+  bindOverview();
   $('group').onchange=()=>choose(mode,Number($('group').value));
   $('prev').onclick=()=>choose(mode,groupIndex-1);
   $('next').onclick=()=>choose(mode,groupIndex+1);
@@ -667,6 +668,7 @@ function saveKnown(next,allowUndo=true) {
   mastered.clear();
   next.forEach(id=>mastered.add(id));
   write('mastered',next);
+  write('masteredAt',Date.now());
   updateBadge();
   if(current && current.phase!=='done') {
     current=adjustDraft(current);
@@ -867,38 +869,218 @@ function bindPractice() {
   });
 }
 
-async function init() {
-  if (window.offlineLesson) {
-    bank=window.offlineLesson.bank;
-    recording=new Blob([Uint8Array.from(atob(window.offlineLesson.mp3),c=>c.charCodeAt(0))],{type:'audio/mpeg'});
-    delete window.offlineLesson;
-  } else {
-    const [wordsFile, audioFile]=await Promise.all([fetch('bank.json'),fetch('section1.mp3')]);
-    if(!wordsFile.ok || !audioFile.ok) throw Error('Lesson files unavailable');
-    [bank,recording]=await Promise.all([wordsFile.json(),audioFile.blob()]);
+const lessonName=l=>'第 '+l.chapter+' 章 · '+l.label;
+const percent=r=>Number(r.rate.toFixed(1))+'%';
+const tone=r=>!r?'none':!r.wrong?'great':r.rate<=10?'low':r.rate<=30?'mid':'high';
+function renderMap(){
+  const chapters=new Map();
+  let total=0,practiced=0,due=0;
+  for(const l of catalog){
+    if(!chapters.has(l.chapter))chapters.set(l.chapter,[]);
+    const result=Progress.summary(l);
+    chapters.get(l.chapter).push({l,...result});
+    total+=l.groups;
+    practiced+=result.latest.size;
+    due+=result.due;
   }
-  for (const w of bank.words) {
-    if (!w.clips.length || w.clips.some(c=>c.offset+c.size>recording.size)) throw Error('Incomplete audio');
+  $('summary').textContent='已练 '+practiced+' / '+total+' 组'+(due?' · 到期 '+due+' 词':'');
+  $('matrix').innerHTML=[...chapters].map(([chapter,entries])=>{
+    const done=entries.reduce((s,e)=>s+e.latest.size,0);
+    const count=entries.reduce((s,e)=>s+e.l.groups,0);
+    return '<section class="sheet block"><h2>Chapter '+chapter+'<span>已练 '+done+' / '+count+' 组</span></h2>'+
+      entries.map(({l,latest,due})=>{
+        const cells=Array.from({length:l.groups},(_,i)=>{
+          const r=latest.get(i), partial=r && r.count<r.size;
+          const label=lessonName(l)+' · 第 '+(i+1)+' 组 · '+(r?'错词率 '+percent(r)+'，错 '+r.wrong+' / '+r.count+' 题':'未练');
+          return '<button class="square'+(partial?' partial':'')+'" data-lesson="'+l.code+'" data-no="'+(i+1)+'" data-index="'+i+
+            '" data-tone="'+tone(r)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
+            (r?Math.round(r.rate)+'%':i+1)+'</button>';
+        }).join('');
+        return '<div class="map-row"><div class="row-label">'+esc(l.label)+
+          (due?'<button data-due="'+l.code+'">到期 '+due+'</button>':'')+'</div><div class="squares">'+cells+'</div></div>';
+      }).join('')+'</section>';
+  }).join('');
+}
+function showGroup(l,index){
+  const r=Progress.summary(l).latest.get(index);
+  const size=Math.min(groupSize,l.count-index*groupSize);
+  $('group-title').textContent=lessonName(l)+' · 第 '+(index+1)+' 组';
+  $('group-rate').textContent=r?'错词率 '+percent(r):'还没批改过';
+  $('group-summary').textContent=r?
+    at(r.time)+' · '+(r.mode==='test'?'听写测试':'循环记忆')+'\n本次批改 '+r.count+' 题，答错 '+r.wrong+' 题'+
+    (r.count<size?'。全组共 '+size+' 题。':'。'):'本组共 '+size+' 题。';
+  for(const m of ['test','learn'])$('map-'+m).onclick=()=>{
+    $('detail').close();
+    switchLesson(l.code,m,index);
+  };
+  $('detail').showModal();
+}
+function renderOverview(){
+  for(const b of document.querySelectorAll('[data-view]')){
+    const selected=historyView===b.dataset.view;
+    b.setAttribute('aria-pressed',String(selected));
+    $(b.dataset.view).hidden=!selected;
+  }
+  $('scope').hidden=historyView!=='times';
+  if(historyView==='map')renderMap();
+  $('time-scope').textContent=lessonName(lesson);
+  renderHistory();
+}
+function bindOverview(){
+  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+    historyView=b.dataset.view;
+    renderOverview();
+  });
+  $('matrix').onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.dataset.due)switchLesson(b.dataset.due,'errors');
+    else showGroup(catalog.find(l=>l.code===b.dataset.lesson),Number(b.dataset.index));
+  };
+  $('export').onclick=()=>{
+    const file=new Blob([Progress.snapshot()],{type:'application/json'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(file);
+    link.download='雅思听写进度-'+new Date().toLocaleDateString('sv-SE')+'.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  };
+  $('import').onclick=()=>$('file').click();
+  $('file').onchange=async()=>{
+    const file=$('file').files[0];
+    if(!file)return;
+    $('file').value='';
+    $('resume-import').hidden=true;
+    $('backup-message').textContent='正在核对备份…';
+    setBusy(true);
+    try{
+      if(file.size>64*1024*1024)throw Error('size');
+      const result=await Progress.merge(JSON.parse(await file.text()));
+      drafts.clear();
+      undo=null;
+      $('undo-bar').hidden=true;
+      readKnown();
+      readHistory();
+      $('backup-message').textContent=result.ok?'导入完成，新增 '+result.count+' 条批改记录。重复成绩已跳过。':'部分记录未能保存，请保留原文件。';
+      if(result.resume){
+        const {code,mode:next,index}=result.resume;
+        const target=catalog.find(l=>l.code===code);
+        const button=$('resume-import');
+        button.hidden=false;
+        button.textContent='打开'+lessonName(target)+(next==='review'?' · 错题重听':' · 第 '+(index+1)+' 组');
+        button.onclick=()=>switchLesson(code,next,index);
+      }
+      renderOverview();
+    }catch{
+      $('backup-message').textContent='文件无法读取，请选择听写本导出的 JSON 备份。';
+    }finally{setBusy(false);}
+  };
+}
+function setBusy(value){
+  document.querySelector('nav').inert=value;
+  for(const id of ['work','scope','history','mistakes'])$(id).inert=value;
+  document.body.classList.toggle('busy',value);
+}
+function selectors(){
+  $('chapter').value=String(lesson.chapter);
+  $('section').replaceChildren();
+  for(const l of catalog)if(l.chapter===lesson.chapter)$('section').add(new Option(l.label,l.code));
+  $('section').value=lesson.code;
+  $('scope-count').textContent=lesson.count+' 题 · '+lesson.groups+' 组';
+  document.title=lessonName(lesson)+' · 雅思听写本';
+}
+async function filesFor(l){
+  let data,blob;
+  if(window.offlineLessons){
+    const packed=window.offlineLessons[l.code];
+    data=packed.bank;
+    const raw=atob(packed.mp3);
+    const bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+    blob=new Blob([bytes],{type:'audio/mpeg'});
+  }else{
+    const [a,b]=await Promise.all([fetch(l.bank),fetch(l.audio)]);
+    if(!a.ok||!b.ok)throw Error('Missing lesson');
+    [data,blob]=await Promise.all([a.json(),b.blob()]);
+  }
+  if(data.words.length!==l.count || data.words.some((w,i)=>w.id!==l.ids[i] || !w.clips.length ||
+    w.clips.some(c=>c.offset+c.size>blob.size)))throw Error('Incomplete lesson');
+  return [data,blob];
+}
+async function switchLesson(code,nextMode,nextGroup){
+  const next=catalog.find(l=>l.code===code);
+  if(next===lesson)return choose(nextMode,nextGroup??groupIndex);
+  const first=!lesson;
+  if(!first)pause();
+  setBusy(true);
+  $('loading').hidden=false;
+  $('loading').textContent='正在读取'+lessonName(next)+'…';
+  let data;
+  try{
+    data=await filesFor(next);
+  }catch(err){
+    if(first)throw err;
+    selectors();
+    $('loading').hidden=true;
+    notice('这个小节的录音暂时无法读取，已保留原进度。请重选小节再试。');
+    return;
+  }finally{setBusy(false);}
+  stopAudio();
+  current=null;
+  for(const url of clips.values())URL.revokeObjectURL(url);
+  for(const cache of [clips,byWord,drafts,groupOf])cache.clear();
+  lastEdit=-Infinity;
+  filter='pending';
+  undo=null;
+  clearTimeout(undoTimer);
+  $('undo-bar').hidden=true;
+  lesson=next;
+  key=Progress.prefix(code);
+  [bank,recording]=data;
+  selectors();
+  for(const w of bank.words){
+    w.kbps=bank.kbps||40;
     byWord.set(w.id,w);
   }
   groups=[];
-  for(let i=0;i<bank.words.length;i+=groupSize) {
-    groups.push(bank.words.slice(i,i+groupSize).map(w=>w.id));
+  $('group').replaceChildren();
+  for(let i=0;i<lesson.count;i+=groupSize){
+    groups.push(lesson.ids.slice(i,i+groupSize));
     groups.at(-1).forEach(id=>groupOf.set(id,groups.length-1));
-    $('group').add(new Option('第 '+groups.length+' 组 / '+Math.ceil(bank.words.length/groupSize),groups.length-1));
+    $('group').add(new Option('第 '+groups.length+' 组 / '+lesson.groups,groups.length-1));
   }
-  for(const n of [0,1,2,3,4,5,6,7,8,9,10,12,15,20,25,30]) $('gap').add(new Option(n+' 秒',n));
-  const pref=read('settings') || {};
-  $('gap').value=pref.gap || '5';
-  $('speed').value=pref.speed || '1';
-  if(!$('gap').value) $('gap').value='5';
-  if(!$('speed').value) $('speed').value='1';
+  const pref=read('settings')||{};
+  if(first){
+    $('gap').value=pref.gap??'5';
+    $('speed').value=pref.speed??'1';
+    if(!$('gap').value)$('gap').value='5';
+    if(!$('speed').value)$('speed').value='1';
+  }
   readKnown();
   readHistory();
-  bind();
+  if(!storageWarning)notice('');
   $('loading').hidden=true;
+  Progress.put(Progress.last,code);
   const savedMode=['test','learn','errors','review','history'].includes(pref.mode)?pref.mode:'test';
-  choose(savedMode,groups[pref.groupIndex]?pref.groupIndex:0);
+  let destination=nextMode||savedMode;
+  if(destination==='review' && !read('draft.review'))destination='errors';
+  choose(destination,nextGroup??(groups[pref.groupIndex]?pref.groupIndex:0));
+}
+async function init(){
+  if(window.offlineCatalog)catalog=window.offlineCatalog;
+  else {
+    const res=await fetch('catalog.json');
+    if(!res.ok)throw Error('Missing catalog');
+    catalog=await res.json();
+  }
+  await Progress.init(catalog,warnStorage);
+  for(const ch of new Set(catalog.map(l=>l.chapter)))$('chapter').add(new Option('Chapter '+ch,ch));
+  for(const n of [0,1,2,3,4,5,6,7,8,9,10,12,15,20,25,30])$('gap').add(new Option(n+' 秒',n));
+  const saved=catalog.find(l=>l.code===Progress.get(Progress.last));
+  await switchLesson((saved||catalog[0]).code);
+  bind();
 }
 init().catch(error=>{
   console.error(error);
