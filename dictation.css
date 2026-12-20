@@ -33,6 +33,10 @@ nav button{align-self:stretch;color:var(--muted);font-size:15px;position:relativ
 nav button[aria-current]{color:var(--blue);font-weight:650}
 nav button[aria-current]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--blue);border-radius:3px}
 .library{margin-left:auto;color:var(--muted);font-weight:500}
+.tools{display:flex;gap:16px;align-items:center;margin-left:auto;white-space:nowrap}
+.tools .library:first-child{color:var(--blue)}
+@media(max-width:980px) and (min-width:741px){.header .bar{gap:16px}.header nav{gap:15px}.header .tools{gap:10px;font-size:14px}}
+@media(max-width:400px){.tools{gap:9px}.tools .library i{display:none}}
 #badge:not(:empty){padding:1px 6px;background:var(--tint);color:var(--blue);font-size:12px;border-radius:9px}
 .heading{justify-content:space-between;gap:12px;margin:36px 0 22px}
 .chapter,.learn-label{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.09em}
