@@ -397,3 +397,70 @@ summary{cursor:pointer}
   #detail{padding-inline:14px}
   #detail h2{font-size:15px}
 }
+
+/* Bilingual recall uses the same group controls as the audio workbook. */
+.header nav{gap:clamp(15px,2.2vw,28px)}
+.header .bar{gap:clamp(16px,3vw,45px)}
+.rw-tools,.rw-head,.rw-actions,.rw-switch,.rw-question,.rw-ref,.rw-self{display:flex;align-items:center;gap:10px}
+.rw-tools,.rw-head{justify-content:space-between;flex-wrap:wrap}
+.rw-tools{margin-top:22px}
+.rw-switch{border-radius:10px;background:#e8edf4;gap:1px;padding:4px}
+.rw-switch button{padding:0 16px;min-height:35px;color:#546275;border-radius:7px}
+.rw-switch button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 3px #21335116}
+#writing .heading{margin:18px 0 16px}
+#rw-label{margin:5px 0 0}
+#rw-group{width:212px;text-align:center;text-align-last:center}
+.rw-head{padding:16px 22px;position:sticky;top:0;background:white;z-index:3;border-radius:14px 14px 0 0;border-bottom:1px solid var(--hair)}
+#rw-meter{font-size:15px;font-weight:600}
+.rw-actions{flex-wrap:wrap;gap:8px}
+.rw-actions button{font-size:14px;min-height:39px;padding-inline:14px}
+#rw-tip{padding:11px 22px;color:#53657a;background:#f9fafc;font-size:14px}
+.rw-row{display:grid;align-items:center;grid-template-columns:40% minmax(0,1fr) 65px;gap:12px;border-top:1px solid var(--hair);padding:10px 22px;overflow-wrap:anywhere}
+.rw-row:focus-within{background:#f5f8ff}
+.rw-question{min-width:0;gap:12px}
+.rw-question span{width:30px;text-align:left;color:var(--muted);flex:none;font-size:13px}
+.rw-question strong{font-size:17px;font-weight:560;overflow-wrap:anywhere}
+.rw-question .speaker,.rw-ref .speaker{flex:none;min-height:32px}
+.rw-forget,.rw-self button{color:var(--muted);font-size:14px}
+.rw-forget[aria-pressed=true],.rw-self button[data-mark=ok]{color:var(--blue)}
+.rw-self{gap:16px;justify-content:flex-end}
+.rw-self button[data-mark=bad]{color:var(--red)}
+.rw-row input:disabled{background:var(--bg)}
+.rw-row input{scroll-margin-block:125px 70px}
+.rw-mark{font-size:15px;font-weight:550}
+.rw-mark.ok{color:var(--green)}.rw-mark.bad{color:var(--red)}.rw-mark.check{color:#956107}
+.rw-ref,.rw-skipped,.rw-response details{font-size:14px;margin-top:3px;color:#56667b}
+.rw-response details summary{cursor:pointer;color:var(--blue)}
+.rw-response details p{margin-block:5px}
+.reviewed .rw-row{grid-template-columns:35% minmax(0,1fr) 125px;padding-block:14px}
+@media(min-width:741px) and (max-width:950px){
+  .header .bar{gap:14px}.header nav{gap:12px}.header .brand{font-size:17px}.header .tools{gap:8px}
+  .header nav button,.header .tools a{font-size:13px}.header .tools svg{display:none}
+}
+@media(max-width:740px){
+  .header .bar,.header nav{gap:0}.header nav button{font-size:13px}
+  .rw-switch button{padding-inline:10px;font-size:13px}
+  .rw-tools{margin-top:14px;gap:5px}
+  #writing .heading{flex-wrap:wrap;gap:10px;margin-top:14px}
+  #writing .groups{width:100%}
+  #writing .groups .picker{flex:1;min-width:0}
+  #rw-group{width:100%;font-size:14px;min-width:0}
+  .rw-head{padding:10px 12px;gap:7px}
+  .rw-actions{gap:5px}
+  .rw-actions button{padding-inline:9px;min-height:36px;font-size:13px}
+  #rw-meter{font-size:14px}
+  #rw-tip{padding:10px 12px;font-size:13px}
+  .rw-row,.reviewed .rw-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:10px 12px}
+  .rw-question{grid-column:1/-1;gap:8px}
+  .rw-question span{width:auto;min-width:20px}
+  .rw-forget{min-width:44px}
+  .rw-self{flex-wrap:wrap;max-width:60px;gap:0;justify-content:center}
+  .rw-row input{scroll-margin-top:161px;font-size:16px}
+}
+@media(max-width:390px){
+  .rw-switch button{padding-inline:7px}
+  .header nav button{font-size:12px;letter-spacing:-.3px}
+  .header .tools{gap:7px}
+  .header .tools svg{display:none}
+  #badge:not(:empty){font-size:10px;padding:1px 2px}
+}

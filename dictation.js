@@ -33,8 +33,8 @@ const mastered=new Set();
 const groupOf=new Map();
 const clock=Practice.clock();
 let filter='pending',undo=null,undoTimer;
-const active=ids=>ids.filter(id=>!mastered.has(id));
-const batch=()=>active(groups[groupIndex]);
+const learnable=ids=>ids.filter(id=>!mastered.has(id));
+const batch=()=>mode==='learn'?learnable(groups[groupIndex]):groups[groupIndex].slice();
 function track(limit=60000) {
   if (current && !document.hidden && !['done','finished'].includes(current.phase)) {
     clock.start(current,performance.now(),limit);
@@ -105,7 +105,7 @@ function rank(id) {
 }
 function hardest(ids) { return [...ids].sort((a,b) => rank(b)-rank(a)); }
 function mistakeIds() {
-  return hardest([...stats.keys()].filter(id => byWord.has(id) && !mastered.has(id) && statsFor(id).wrong));
+  return hardest([...stats.keys()].filter(id => byWord.has(id) && statsFor(id).wrong));
 }
 function newRound(ids, phase='ready', learned=0, run=null) {
   const round={
@@ -122,33 +122,41 @@ function draftKey() {
   return mode==='review' ? 'draft.review' : 'draft.'+mode+'.'+groupIndex;
 }
 function nextIntro(seen,run) {
-  const first=hardest(active(seen));
+  const first=hardest(learnable(seen));
   const left=hardest(batch().filter(id=>!first.includes(id)));
   return newRound([...first,...left],left.length?'intro':'finished',first.length,run);
 }
 function adjustDraft(saved) {
   if (saved.phase==='done') return saved;
-  const ids=active(saved.ids);
+  if (mode==='review') return saved;
+  if (mode==='test') {
+    // Legacy drafts could omit familiar words. Keep entered answers and the
+    // playback cursor; never inflate scores for words that weren't heard.
+    if (saved.continuation) return saved;
+    const full=batch();
+    if (saved.phase==='finished') return newRound(full);
+    if (full.length===saved.ids.length) return saved;
+    const missing=full.filter(id=>!saved.ids.includes(id));
+    if (!saved.heard.length) return {...saved,ids:full,index:0};
+    return {...saved,ids:[...saved.ids,...missing],
+      index:saved.phase==='ended'?saved.ids.length:saved.index,
+      phase:saved.phase==='ended'?'paused':saved.phase};
+  }
+  const ids=learnable(saved.ids);
   const focus=saved.ids[saved.index];
-  const seen=active(saved.ids.slice(0,saved.learned));
-  if (mode==='learn' && ['intro','finished'].includes(saved.phase)) {
+  const seen=learnable(saved.ids.slice(0,saved.learned));
+  if (['intro','finished'].includes(saved.phase)) {
     const intro=nextIntro(seen,saved.run);
     if (saved.ids[saved.learned]===intro.ids[intro.learned]) intro.activeMs=saved.activeMs||0;
     return intro;
   }
-  if (mode==='test' && (saved.phase==='finished' || (saved.phase==='ready' && !saved.heard.length))) {
-    if(saved.ids.length!==batch().length || saved.ids.some(id=>mastered.has(id))) return newRound(batch());
-  }
-  const resume={...saved,ids,heard:active(saved.heard)};
-  if (mode==='learn') {
-    const prefix=active(saved.ids.slice(0,saved.learned+1));
-    if (!prefix.length) return nextIntro([],saved.run);
-    resume.learned=prefix.length-1;
-    resume.ids=[...prefix,...batch().filter(id=>!prefix.includes(id))];
-  }
-  if(!ids.length) return newRound([],'finished');
-  const length=mode==='learn'?resume.learned+1:ids.length;
-  const before=active(saved.ids.slice(0,saved.index)).length;
+  const resume={...saved,ids,heard:learnable(saved.heard)};
+  const prefix=learnable(saved.ids.slice(0,saved.learned+1));
+  if (!prefix.length) return nextIntro([],saved.run);
+  resume.learned=prefix.length-1;
+  resume.ids=[...prefix,...batch().filter(id=>!prefix.includes(id))];
+  const length=prefix.length;
+  const before=learnable(saved.ids.slice(0,saved.index)).length;
   resume.index=Math.min(length-1,ids.includes(focus)?ids.indexOf(focus):before);
   if (resume.phase==='paused' && !ids.includes(focus) && before>=length) {
     resume.phase=resume.heard.length?'ended':'ready';
@@ -175,10 +183,11 @@ function choose(nextMode, nextGroup=groupIndex) {
   stopAudio();
   saveDraft();
   if(nextMode==='history' && mode!=='history')historyView='map';
+  if(mode==='writing' && nextMode!=='writing')Writing.clearLink();
   mode = nextMode;
   groupIndex = nextGroup;
   current = null;
-  if (!['errors','history'].includes(mode)) loadRound();
+  if (!['errors','history','writing'].includes(mode)) loadRound();
   if(current?.phase==='intro') track();
   saveSettings();
   render();
@@ -448,11 +457,11 @@ function renderResults(){
   const summary=(misses?'已收录 '+misses+' 个错词':'全部正确')+(remaining?' · '+remaining+' 题未播放，未计分':'');
   $('result-text').innerHTML='<strong>答对 '+right+' / '+results.length+'</strong><small>'+summary+'</small>';
   const last=!batch().some(id=>!visibleIds().includes(id));
-  const moreMisses=active(results.filter(r=>!r.ok).map(r=>r.id)).length;
-  $('retry').hidden=!moreMisses || mode==='review';
+  $('rw-from-errors').hidden=mode==='review';
+  $('retry').hidden=!misses || mode==='review';
   let label=groupIndex+1<groups.length?'下一组':'再练本组';
   $('again').hidden=mode==='review' || (mode==='learn' && !last) || (!current.clipped && groupIndex+1===groups.length);
-  if(mode==='review' && !current.clipped) label=moreMisses?'再练错词':'返回错题本';
+  if(mode==='review' && !current.clipped) label=misses?'再练错词':'返回错题本';
   else if(current.clipped) label=mode==='learn'?'重听本轮':'继续未播题';
   else if(mode==='learn' && !last) label='学习下一个';
   $('continue').textContent=label;
@@ -465,10 +474,16 @@ function render(){
     if (btn.dataset.mode===active) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
   });
-  $('work').hidden=isErrors || mode==='history';
+  $('writing').hidden=mode!=='writing';
+  $('work').hidden=isErrors || mode==='history' || mode==='writing';
   $('history').hidden=mode!=='history';
   $('mistakes').hidden=true;
   $('scope').hidden=mode==='history' && historyView!=='times';
+  if(mode==='writing'){
+    document.body.dataset.phase='writing';
+    Writing.render();
+    return;
+  }
   if(mode==='history'){
     document.body.dataset.phase='history';
     renderOverview();
@@ -538,7 +553,7 @@ function setRound(nextMode,round) {
   window.scrollTo(0,0);
 }
 function startReview(ids) {
-  const available=active(ids);
+  const available=ids;
   if (!available.length) return choose('errors');
   setRound('review',newRound(available.slice(0,groupSize)));
   playAt(0);
@@ -553,14 +568,14 @@ function continueRound() {
   if (current.phase!=='done') return;
   if (current.clipped) {
     if(mode==='learn') {
-      const heard=active(visibleIds());
+      const heard=learnable(visibleIds());
       if (!heard.length) return setRound(mode,nextIntro([],current.run||current.id));
       setRound('learn',newRound([...heard,...batch().filter(id=>!heard.includes(id))],
         'ready',heard.length-1,current.run||current.id));
     } else {
-      const rest=active(current.ids.filter(id=>!current.heard.includes(id)));
+      const rest=current.ids.filter(id=>!current.heard.includes(id));
       if(!rest.length && mode==='review')return choose('errors');
-      setRound(mode,newRound(rest));
+      setRound(mode,{...newRound(rest),continuation:true});
     }
     if(current.ids.length)playAt(0);
   } else if(mode==='review') {
@@ -581,6 +596,7 @@ function bind() {
   };
   $('section').onchange=()=>switchLesson($('section').value,mode==='review'?'errors':mode);
   bindOverview();
+  Writing.bind();
   $('group').onchange=()=>choose(mode,Number($('group').value));
   $('prev').onclick=()=>choose(mode,groupIndex-1);
   $('next').onclick=()=>choose(mode,groupIndex+1);
@@ -660,7 +676,7 @@ function saveKnown(next,allowUndo=true) {
   $('undo-bar').hidden=!allowUndo;
   if(allowUndo) {
     undo={before,prior};
-    $('undo-message').textContent=[added?'已跳过 '+added+' 词':'',removed?'已恢复 '+removed+' 词':''].filter(Boolean).join('，');
+    $('undo-message').textContent=[added?'循环跳过 '+added+' 词':'',removed?'已恢复 '+removed+' 词':''].filter(Boolean).join('，');
     undoTimer=setTimeout(()=>{$('undo-bar').hidden=true;undo=null;},6500);
   }
   stopAudio();
@@ -670,7 +686,7 @@ function saveKnown(next,allowUndo=true) {
   write('mastered',next);
   write('masteredAt',Date.now());
   updateBadge();
-  if(current && current.phase!=='done') {
+  if(mode==='learn' && current && current.phase!=='done') {
     current=adjustDraft(current);
     saveDraft();
     if(current.phase==='intro')track();
@@ -684,7 +700,7 @@ function toggleWord(id) {
 const sums=n=>n*(n+1)/2;
 function wordSelection() {
   const list=groups[groupIndex];
-  $('list-title').textContent='第 '+(groupIndex+1)+' 组 · 筛选熟词';
+  $('list-title').textContent='第 '+(groupIndex+1)+' 组 · 循环记忆筛选熟词';
   $('choices').innerHTML=list.map(id=>{
     const w=byWord.get(id),s=statsFor(id);
     return '<label><input type="checkbox" value="'+id+'" '+(mastered.has(id)?'checked':'')+'>'+
@@ -719,7 +735,7 @@ function remainingTime(ms) {
 }
 function renderPace() {
   if (!current) return;
-  const count=mastered.size && mode!=='review'?groups[groupIndex].length-batch().length:0;
+  const count=mastered.size && mode==='learn'?groups[groupIndex].length-batch().length:0;
   const elapsed=clock.value(current,performance.now());
   const ids=batch();
   const countLabel=count?'已跳过 '+count+' 词':'';
@@ -741,8 +757,7 @@ function renderErrors() {
   $('known').textContent='已掌握 '+mastered.size;
   for(const id of ['pending','all','known'])$(id).setAttribute('aria-pressed',String(filter===id));
   const saved=drafts.get('draft.review') || read('draft.review');
-  const resume=saved?.phase==='paused' && saved.ids.filter(id=>!mastered.has(id)).every(id=>ids.includes(id)) &&
-    active(saved.ids).length>0;
+  const resume=saved?.phase==='paused' && saved.ids.length>0 && saved.ids.every(id=>ids.includes(id));
   $('review').hidden=known;
   $('review').disabled=!ids.length;
   $('review').innerHTML=icon('play')+(resume?'继续重听':pending?'复习到期词':'重练错词');
@@ -751,7 +766,7 @@ function renderErrors() {
   $('empty').hidden=!!ids.length;
   $('empty').textContent=known?'标为已掌握的词可以在这里恢复。':all.length?'暂时没有到期的词。':'批改后，错词会自动记在这里。';
   const next=all.map(id=>statsFor(id).due).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];
-  $('schedule-note').textContent=known?'已跳过的词不会再出题，恢复后保留历史对错。':
+  $('schedule-note').textContent=known?'熟词只在循环记忆中跳过。听写测试、错题复习和双向读写仍包含这些词。':
     [pending?'复习时不显示答案，最多 20 词。':'到期后无提示听写正确，才会延长间隔。',next?'下次到期 '+at(next):''].filter(Boolean).join(' ');
   $('error-table').className=known?'restoring':pending?'due':'listed';
   $('error-head').innerHTML=(known?['词汇','对 / 错','操作']:pending?['待复习','对 / 错','到期时间']:['原词和释义','上次错答','对 / 错','下次复习']).map(t=>'<th>'+t+'</th>').join('');
@@ -797,7 +812,7 @@ function renderHistory() {
   if(latest)latest.open=true;
   $('basis').textContent=(samples?'按最近 '+samples+' 次循环记忆的速度估算':'暂按录音长度和填写时间估算')+' · '+$('speed').value+'× · 间隔 '+$('gap').value+' 秒';
   const first=learned.length?learned[0].index+1:0;
-  const later=groups.slice(first).map(list=>hardest(active(list)));
+  const later=groups.slice(first).map(list=>hardest(learnable(list)));
   const times=later.map(ids=>model.estimate(ids,scale));
   const totalLater=times.reduce((a,b)=>a+b,0);
   const reduced=times.reduce((sum,t,i)=>sum+(later[i].length===20?t*120/210:t),0);
@@ -812,9 +827,9 @@ function renderHistory() {
   }
   const pretty=t=>t>=60000?'约 '+Math.round(t/60000)+' 分钟':duration(t);
   $('estimates').innerHTML=groups.map((group,i)=>{
-    const ids=hardest(active(group));
+    const ids=hardest(learnable(group));
     return '<tr><td><button data-group="'+i+'">第 '+(i+1)+' 组</button></td><td>'+ids.length+'</td><td>'+pretty(model.estimate(ids,scale))+
-      '</td><td>'+pretty(model.estimate(ids,1,false))+'</td></tr>';
+      '</td><td>'+pretty(model.estimate(group,1,false))+'</td></tr>';
   }).join('');
 }
 function bindPractice() {
@@ -959,6 +974,7 @@ function bindOverview(){
       if(file.size>64*1024*1024)throw Error('size');
       const result=await Progress.merge(JSON.parse(await file.text()));
       drafts.clear();
+      Writing.init();
       undo=null;
       $('undo-bar').hidden=true;
       readKnown();
@@ -980,7 +996,7 @@ function bindOverview(){
 }
 function setBusy(value){
   document.querySelector('nav').inert=value;
-  for(const id of ['work','scope','history','mistakes'])$(id).inert=value;
+  for(const id of ['work','scope','history','mistakes','writing'])$(id).inert=value;
   document.body.classList.toggle('busy',value);
 }
 function selectors(){
@@ -1063,7 +1079,7 @@ async function switchLesson(code,nextMode,nextGroup){
   if(!storageWarning)notice('');
   $('loading').hidden=true;
   Progress.put(Progress.last,code);
-  const savedMode=['test','learn','errors','review','history'].includes(pref.mode)?pref.mode:'test';
+  const savedMode=['test','learn','errors','review','history','writing'].includes(pref.mode)?pref.mode:'test';
   let destination=nextMode||savedMode;
   if(destination==='review' && !read('draft.review'))destination='errors';
   choose(destination,nextGroup??(groups[pref.groupIndex]?pref.groupIndex:0));
@@ -1079,7 +1095,8 @@ async function init(){
   for(const ch of new Set(catalog.map(l=>l.chapter)))$('chapter').add(new Option('Chapter '+ch,ch));
   for(const n of [0,1,2,3,4,5,6,7,8,9,10,12,15,20,25,30])$('gap').add(new Option(n+' 秒',n));
   const saved=catalog.find(l=>l.code===Progress.get(Progress.last));
-  await switchLesson((saved||catalog[0]).code);
+  const direct=Writing.init();
+  await switchLesson(direct?.code||(saved||catalog[0]).code,direct?'writing':undefined,direct?.index);
   bind();
 }
 init().catch(error=>{

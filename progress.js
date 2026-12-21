@@ -40,7 +40,7 @@ const Progress = (() => {
     try {
       for(let i=0;i<localStorage.length;i++){
         const k=localStorage.key(i);
-        if(k!==last && !lessons.has(k?.match(pattern)?.[1]))continue;
+        if(k!==last && !k?.startsWith('ielts.rw.v1.') && !lessons.has(k?.match(pattern)?.[1]))continue;
         try { records.set(k,JSON.parse(localStorage.getItem(k))); } catch { warn(); }
       }
     } catch { warn(); }
@@ -80,6 +80,7 @@ const Progress = (() => {
   // Only app keys and valid lesson IDs can enter the store from a backup.
   function valid(key,value) {
     if(key===last)return lessons.has(value);
+    if(typeof key==='string' && key.startsWith('ielts.rw.v1.')) return Writing.valid(key,value,lessons);
     const [,code,name]=typeof key==='string' && key.match(pattern)||[];
     const l=lessons.get(code);
     if(!l || value==null)return false;
@@ -92,7 +93,7 @@ const Progress = (() => {
     const rows=a=>Array.isArray(a) && a.length>0 && a.length<=20 && a.every(r=>id(r?.id) && typeof r.ok==='boolean' && text(r.answer)) && ids(a.map(r=>r.id));
     if(name==='mastered')return ids(value,l.count);
     if(name==='masteredAt')return time(value);
-    if(name==='settings')return group(value.groupIndex) && [...modes,'history','errors'].includes(value.mode) &&
+    if(name==='settings')return group(value.groupIndex) && [...modes,'history','errors','writing'].includes(value.mode) &&
       [1,1.5,1.75,2].includes(Number(value.speed)) && number(Number(value.gap)) && Number(value.gap)<=30;
     if(!token(value.id) || (value.run!=null && !token(value.run)))return false;
     if(name==='result.'+value.id)return time(value.time) && modes.includes(value.mode) && rows(value.rows) &&
@@ -156,7 +157,6 @@ const Progress = (() => {
   }
   function summary(lesson,now=Date.now()){
     const latest=new Map(),stats=new Map();
-    const archived=new Set(get(prefix(lesson.code)+'mastered')||[]);
     for(const a of grades(lesson.code).sort((x,y)=>x.time-y.time)){
       for(const row of a.rows){
         if(!stats.has(row.id))stats.set(row.id,Practice.blank());
@@ -169,7 +169,7 @@ const Progress = (() => {
       const size=Math.min(20,lesson.count-group*20);
       latest.set(group,{count,wrong,size,rate:100*wrong/count,time:a.time,mode:a.mode});
     }
-    const due=[...stats].filter(([id,s])=>s.due && s.due<=now && !archived.has(id)).length;
+    const due=[...stats].filter(([id,s])=>s.due && s.due<=now).length;
     return {latest,due};
   }
   return {prefix,last,get,put,init,grades,summary,snapshot,merge};
