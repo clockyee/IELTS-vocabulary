@@ -3,10 +3,12 @@
 // A writing result belongs to one group and one direction. Never replay these
 // as listening attempts or infer knowledge of meaning from a sound or spelling.
 const Writing = (() => {
-  const base='ielts.rw.v1.', pref=base+'settings', size=16;
+  const base='ielts.rw.v1.', pref=base+'settings', size=PairStudy.size;
   const maxBook=Math.ceil(ReadingWords.length/size);
   const indices=n=>Array.from({length:n},(_,i)=>i);
   let book=true, page=0, direction='cn', state, words, direct=false;
+  let view='study';
+  const paired=()=>book && view!=='words';
   const idx=()=>book?page:groupIndex;
   const other=()=>direction==='cn'?'en':'cn';
   const storage=(d=direction,i=idx())=>base+(book?'book':lesson.code)+'.'+d+'.'+i;
@@ -20,6 +22,7 @@ const Writing = (() => {
   const hasInput=a=>a===null || !!a.trim();
   function valid(k,v,lessons){
     if(!v || !Number.isSafeInteger(v.updatedAt) || v.updatedAt<0)return false;
+    if(k.startsWith(PairStudy.prefix))return PairStudy.valid(k,v);
     if(k===pref)return typeof v.book==='boolean' && ['cn','en'].includes(v.direction)
       && Number.isInteger(v.page) && v.page>=0 && v.page<maxBook;
     const m=k.slice(base.length).match(/^(book|\d+\.t?\d+)\.(cn|en)\.(\d+)$/);
@@ -36,7 +39,7 @@ const Writing = (() => {
     state.updatedAt=Date.now();
     Progress.put(storage(),state);
   }
-  function preference(){Progress.put(pref,{book,page,direction,updatedAt:Date.now()});}
+  function preference(){Progress.put(pref,{book,page,direction,view,updatedAt:Date.now()});}
   function clearLink(){
     if(!direct)return;
     direct=false;
@@ -51,11 +54,13 @@ const Writing = (() => {
       return {code:target.code,index:i-1};
     }
     if(!(Number.isInteger(n) && n>=1 && n<=maxBook))return false;
-    page=n-1;book=true;direction='cn';direct=true;return {};
+    view=['words','quiz'].includes(params.get('view'))?params.get('view'):'study';
+    page=PairStudy.open(n-1,params.get('focus'),params.get('tier'));
+    book=true;direction='cn';direct=true;return {};
   }
   function init(){
     const p=Progress.get(pref);
-    if(p && valid(pref,p)){book=p.book;page=p.page;direction=p.direction;}
+    if(p && valid(pref,p)){book=p.book;page=p.page;direction=p.direction;if(['words','study','quiz'].includes(p.view))view=p.view;}
     return link();
   }
   function english(s){return normalize(s).replace(/[.。!！]+$/g,'').trim();}
@@ -77,6 +82,7 @@ const Writing = (() => {
   }
   function groupList(){
     const opts=indices(count()).map(i=>{
+      if(paired())return new Option('第 '+(i+1)+' 组 / '+count()+' · '+ReadingWords[i*size].word,i);
       const s=numbers(Progress.get(storage(direction,i)));
       const status=s.ok+s.bad+s.check?' · 对 '+s.ok+(s.bad?' 错 '+s.bad:'')+(s.check?' 待核 '+s.check:''):'';
       return new Option('第 '+(i+1)+' 组 / '+count()+status,i);
@@ -88,7 +94,7 @@ const Writing = (() => {
     if(i<0 || i>=count())return;
     clearLink();
     if(!book)return choose('writing',i);
-    page=i;render();window.scrollTo(0,0);
+    PairStudy.open(i);page=i;render();window.scrollTo(0,0);
   }
   function switchTo(isBook,d){
     clearLink();book=isBook;direction=d;render();
@@ -175,6 +181,16 @@ const Writing = (() => {
     $('rw-title').textContent=(direction==='cn'?'看英文，写中文':'看中文，写英文');
     for(const [id,on] of Object.entries({book,bank:!book,cn:direction==='cn',en:direction==='en'}))
       $('rw-'+id).setAttribute('aria-pressed',String(on));
+    $('pair-tabs').hidden=!book;
+    for(const tab of $('pair-tabs').children)tab.setAttribute('aria-pressed',tab.dataset.pairTab===view);
+    $('pair-panel').hidden=!paired();
+    $('rw-direction').hidden=$('rw-sheet').hidden=$('rw-note').hidden=paired();
+    if(paired()){
+      $('rw-rows').replaceChildren();
+      groupList();preference();PairStudy.render(page,view);
+      return;
+    }
+    $('pair-panel').replaceChildren();
     $('rw-rows').classList.toggle('reviewed',state.task.done);
     $('rw-rows').innerHTML=state.task.ids.map(row).join('');
     $('rw-note').textContent=(book?'《考点词真经》分级表 · '+ReadingWords.length+' 个主词条 · 本组第 '+[...new Set(words.map(w=>w.tier))].join('、')+' 档。':'本组包含熟词。“听对查义”只测有过正确拼写记录的词，含循环记忆。')+
@@ -195,14 +211,22 @@ const Writing = (() => {
       const target=link();
       if(target)switchLesson(target.code||lesson.code,'writing',target.index);
     });
+    const changeView=(next,p=page)=>{clearLink();page=p;view=next;render();window.scrollTo(0,0);};
+    for(const tab of $('pair-tabs').children)tab.onclick=()=>changeView(tab.dataset.pairTab);
+    PairStudy.bind(changeView);
     $('rw-book').onclick=()=>switchTo(true,direction);
     $('rw-bank').onclick=()=>switchTo(false,direction);
     $('rw-cn').onclick=()=>switchTo(book,'cn');
     $('rw-en').onclick=()=>switchTo(book,'en');
     $('rw-from-errors').onclick=()=>{book=false;direction='cn';choose('writing');};
-    $('rw-prev').onclick=()=>go(idx()-1);
-    $('rw-next').onclick=$('rw-forward').onclick=()=>go(idx()+1);
-    $('rw-group').onchange=e=>go(Number(e.target.value));
+    const move=delta=>{if(!paired() || !PairStudy.step(delta,view))go(idx()+delta);};
+    $('rw-prev').onclick=()=>move(-1);
+    $('rw-next').onclick=$('rw-forward').onclick=()=>move(1);
+    $('rw-group').onchange=e=>{
+      const v=e.target.value;
+      if(paired() && /^t[123]$/.test(v))PairStudy.selectTier(v,view);
+      else go(Number(v));
+    };
     $('rw-submit').onclick=grade;
     $('rw-audio-misses').onclick=()=>start(missedIds());
     $('rw-correct').onclick=()=>start(correctIds(),'cn');

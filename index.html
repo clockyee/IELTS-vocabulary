@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>雅思听写本</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="dictation.css?v=6">
+  <link rel="stylesheet" href="dictation.css?v=7">
 </head>
 <body>
   <header class="header">
@@ -113,7 +113,10 @@
         <div class="rw-switch" role="group" aria-label="读写词库">
           <button id="rw-book">阅读真经</button><button id="rw-bank">王陆听写词</button>
         </div>
-        <div class="rw-switch" role="group" aria-label="练习方向">
+        <div class="rw-switch" id="pair-tabs" role="group" aria-label="真经练习" hidden>
+          <button data-pair-tab="study">同组背诵</button><button data-pair-tab="quiz">乱序测试</button><button data-pair-tab="words">主词读写</button>
+        </div>
+        <div class="rw-switch" id="rw-direction" role="group" aria-label="练习方向">
           <button id="rw-cn">英译中</button><button id="rw-en">中译英</button>
         </div>
       </div>
@@ -125,7 +128,8 @@
           <button id="rw-next" aria-label="读写下一组"><i data-icon="right"></i></button>
         </div>
       </div>
-      <div class="sheet">
+      <div id="pair-panel" class="sheet" hidden></div>
+      <div class="sheet" id="rw-sheet">
         <div class="rw-head">
           <div id="rw-meter" role="status"></div>
           <div class="rw-actions">
@@ -227,8 +231,10 @@
   <audio id="audio" preload="auto" playsinline></audio>
   <script src="practice.js?v=4"></script>
   <script src="progress.js?v=5"></script>
-  <script src="reading.js?v=1"></script>
-  <script src="writing.js?v=1"></script>
+  <script src="reading.js?v=2"></script>
+  <script src="pairdata.js?v=1"></script>
+  <script src="pairs.js?v=1"></script>
+  <script src="writing.js?v=2"></script>
   <script src="dictation.js?v=5"></script>
 </body>
 </html>
