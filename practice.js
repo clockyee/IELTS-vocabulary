@@ -34,14 +34,16 @@ const Practice = (() => {
       if (!a.rows.length) continue;
       const g=a.mode==='review'?-1:groupOf.get(a.rows[0].id);
       if (g===undefined) continue;
-      let run=last.get(g);
+      const loop=a.mode==='learn' || a.mode==='focus';
+      const key=a.mode+':'+g;
+      let run=last.get(key);
       // Old records have only the grade timestamp, mode and answer IDs.
-      const joins=a.mode==='learn' && run && (a.run && run.token ?
+      const joins=loop && run && (a.run && run.token ?
         a.run===run.token :
         a.time-run.end<45*minute && (a.rows.length>1 || run.rows.at(-1).rows.length===1));
       if (!joins) {
         run={index:g,mode:a.mode,start:a.time,end:a.time,token:a.run,rows:[],size:0,wrong:0,ids:new Set()};
-        if(a.mode==='learn') last.set(g,run);
+        if(loop) last.set(key,run);
         runs.push(run);
       }
       run.token ||= a.run;
@@ -62,7 +64,7 @@ const Practice = (() => {
       return 1000*(seconds+wait+0.10*Math.max(0,w.word.length-10));
     }
     function weight(a) {
-      return (a.mode==='learn'?4000:0)+a.rows.reduce((s,r)=>s+cost(r.id,a.speed,a.gap),0);
+      return (['learn','focus'].includes(a.mode)?4000:0)+a.rows.reduce((s,r)=>s+cost(r.id,a.speed,a.gap),0);
     }
     function measure(run) {
       let measured=0,base=0,missing=0,pauses=0,measuredSize=0;

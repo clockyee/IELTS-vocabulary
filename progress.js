@@ -8,7 +8,7 @@ const Progress = (() => {
   const records=new Map(), lessons=new Map();
   const pattern=/^ielts\.(\d+\.t?\d+)\.dictation\.v1\.(.+)$/;
   const token=s=>typeof s==='string' && /^[a-z0-9_-]{1,100}$/i.test(s);
-  const modes=['learn','test','review'];
+  const modes=['learn','focus','test','review'];
   let db, warn;
   function open(){
     return new Promise((resolve,reject)=>{
@@ -100,22 +100,24 @@ const Progress = (() => {
       (value.mode==='review'||value.rows.every(r=>l.groupOf.get(r.id)===l.groupOf.get(value.rows[0].id))) &&
       (value.activeMs==null||number(value.activeMs)) && (value.speed==null||[1,1.5,1.75,2].includes(value.speed)) &&
       (value.gap==null||number(value.gap));
-    const parts=name.match(/^draft\.(?:(learn|test)\.(\d+)|review)$/);
+    const parts=name.match(/^draft\.(?:(learn|focus|test)\.(\d+)|review)$/);
     if(!parts || !ids(value.ids) || !ids(value.heard) || !value.heard.every(n=>value.ids.includes(n)))return false;
     if(parts[1] && (!group(+parts[2]) || value.ids.some(n=>l.groupOf.get(n)!==+parts[2])))return false;
+    if(parts[1]==='focus' && (!token(value.testId) || value.phase==='finished'))return false;
+    const loop=parts[1]==='learn' || parts[1]==='focus';
     const count=value.ids.length;
     return ['ready','paused','ended','intro','done','finished'].includes(value.phase) &&
       Number.isInteger(value.learned) && value.learned>=0 && value.learned<=count &&
       (value.phase==='finished'||(count && value.learned<count && Number.isInteger(value.index) && value.index>=0 &&
-        value.index<(parts[1]==='learn'?value.learned+1:count))) &&
-      (value.phase!=='intro'||parts[1]==='learn') &&
+        value.index<(loop?value.learned+1:count))) &&
+      (value.phase!=='intro'||loop) &&
       (value.phase==='done'?rows(value.results) && value.results.every(r=>value.ids.includes(r.id)):value.results==null) &&
       typeof value.answers==='object' && value.answers!==null &&
       Object.entries(value.answers).every(([n,s])=>id(Number(n)) && text(s)) &&
       (value.activeMs==null||number(value.activeMs));
   }
   function started(round) {
-    return round.phase==='done'||round.learned>0||round.heard.length>0||
+    return !!round.testId||round.phase==='done'||round.learned>0||round.heard.length>0||
       Object.values(round.answers).some(s=>s.length>0);
   }
   async function merge(file){

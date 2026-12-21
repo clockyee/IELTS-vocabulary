@@ -464,3 +464,13 @@ summary{cursor:pointer}
   .header .tools svg{display:none}
   #badge:not(:empty){font-size:10px;padding:1px 2px}
 }
+
+#focus-misses{color:var(--blue);border-color:#b6ccfc;background:var(--tint);font-weight:640}
+#results .result-actions{justify-content:flex-end}
+#result-text{flex-shrink:0}
+@media(max-width:740px){
+  #focus-misses{order:-1;flex:1 1 100%}
+  #to-test{font-size:13px;padding-inline:10px}
+  #results .result-actions{row-gap:8px}
+  #result-text{max-width:100%}
+}

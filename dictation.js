@@ -34,7 +34,19 @@ const groupOf=new Map();
 const clock=Practice.clock();
 let filter='pending',undo=null,undoTimer;
 const learnable=ids=>ids.filter(id=>!mastered.has(id));
-const batch=()=>mode==='learn'?learnable(groups[groupIndex]):groups[groupIndex].slice();
+const looping=()=>mode==='learn' || mode==='focus';
+// A focus run belongs to one graded test. A previously familiar word that was
+// missed today still belongs to this run, without modifying the familiar list.
+function focusSource(){
+  const test=read('draft.test.'+groupIndex);
+  if(test?.phase!=='done')return null;
+  const ids=test.results.filter(r=>!r.ok && groupOf.get(r.id)===groupIndex).map(r=>r.id);
+  return ids.length?{id:test.id,ids}:null;
+}
+function batch(){
+  if(mode==='focus')return focusSource().ids;
+  return mode==='learn'?learnable(groups[groupIndex]):groups[groupIndex].slice();
+}
 function track(limit=60000) {
   if (current && !document.hidden && !['done','finished'].includes(current.phase)) {
     clock.start(current,performance.now(),limit);
@@ -63,6 +75,7 @@ function write(name,value) { return Progress.put(key+name,value); }
 function saveDraft() {
   if (!current) return;
   clock.flush(performance.now());
+  if(mode==='focus')current.testId=focusSource().id;
   current.updatedAt=Date.now();
   drafts.set(currentKey, current);
   write(currentKey, current);
@@ -116,19 +129,19 @@ function newRound(ids, phase='ready', learned=0, run=null) {
   return round;
 }
 function visibleIds() {
-  return mode==='learn' ? current.ids.slice(0,current.learned+1) : current.ids;
+  return looping() ? current.ids.slice(0,current.learned+1) : current.ids;
 }
 function draftKey() {
   return mode==='review' ? 'draft.review' : 'draft.'+mode+'.'+groupIndex;
 }
 function nextIntro(seen,run) {
-  const first=hardest(learnable(seen));
+  const first=hardest(mode==='focus'?seen:learnable(seen));
   const left=hardest(batch().filter(id=>!first.includes(id)));
   return newRound([...first,...left],left.length?'intro':'finished',first.length,run);
 }
 function adjustDraft(saved) {
   if (saved.phase==='done') return saved;
-  if (mode==='review') return saved;
+  if (mode==='review' || mode==='focus') return saved;
   if (mode==='test') {
     // Legacy drafts could omit familiar words. Keep entered answers and the
     // playback cursor; never inflate scores for words that weren't heard.
@@ -145,6 +158,8 @@ function adjustDraft(saved) {
   const ids=learnable(saved.ids);
   const focus=saved.ids[saved.index];
   const seen=learnable(saved.ids.slice(0,saved.learned));
+  // A temporary drill may change difficulty ranks but must not move the open word.
+  if (saved.phase==='intro' && ids.length===saved.ids.length && ids.length===batch().length) return saved;
   if (['intro','finished'].includes(saved.phase)) {
     const intro=nextIntro(seen,saved.run);
     if (saved.ids[saved.learned]===intro.ids[intro.learned]) intro.activeMs=saved.activeMs||0;
@@ -163,9 +178,19 @@ function adjustDraft(saved) {
   }
   return resume;
 }
-function loadRound() {
+function focusDraft(source){
+  const saved=read('draft.focus.'+groupIndex);
+  if(!saved || saved.testId!==source.id || saved.ids.length!==source.ids.length ||
+     !saved.ids.every(id=>source.ids.includes(id)))return null;
+  return saved;
+}
+function focusComplete(round){
+  return round?.phase==='done' && !round.clipped && round.learned+1===round.ids.length;
+}
+function loadRound(fromTest=false) {
   currentKey=draftKey();
-  const saved=drafts.get(currentKey)||read(currentKey);
+  let saved=mode==='focus'?focusDraft(focusSource()):drafts.get(currentKey)||read(currentKey);
+  if(fromTest && focusComplete(saved))saved=null;
   if (saved?.ids?.every(id=>byWord.has(id))) {
     const scored=attempts.get(saved.id);
     if(scored) {
@@ -174,20 +199,20 @@ function loadRound() {
     }
     current=adjustDraft(saved);
   } else {
-    current=mode==='learn'?nextIntro([]):newRound(batch());
+    current=looping()?nextIntro([]):newRound(batch());
   }
   saveDraft();
 }
-function choose(nextMode, nextGroup=groupIndex) {
+function choose(nextMode, nextGroup=groupIndex,fromTest=false) {
   freeze();
   stopAudio();
   saveDraft();
   if(nextMode==='history' && mode!=='history')historyView='map';
   if(mode==='writing' && nextMode!=='writing')Writing.clearLink();
-  mode = nextMode;
   groupIndex = nextGroup;
+  mode = nextMode==='focus' && !focusSource()?'test':nextMode;
   current = null;
-  if (!['errors','history','writing'].includes(mode)) loadRound();
+  if (!['errors','history','writing'].includes(mode)) loadRound(fromTest);
   if(current?.phase==='intro') track();
   saveSettings();
   render();
@@ -376,7 +401,7 @@ function advance() {
     playAt(current.index+1);
     return;
   }
-  if(mode==='learn' && lastEdit!==-Infinity && performance.now()-lastEdit<900) {
+  if(looping() && lastEdit!==-Infinity && performance.now()-lastEdit<900) {
     timer=setTimeout(advance,950);
     return;
   }
@@ -385,7 +410,7 @@ function advance() {
   freeze();
   saveDraft();
   controls();
-  if (mode==='learn') score();
+  if (looping()) score();
 }
 function controls() {
   const {phase,index}=current;
@@ -395,7 +420,7 @@ function controls() {
   const done=phase==='done';
   $('transport').hidden=done;
   $('progress').hidden=done || intro;
-  $('manage').hidden=mode==='review' || !(intro || done || (phase==='ready' && mode==='test'));
+  $('manage').hidden=mode==='review' || mode==='focus' || !(intro || done || (phase==='ready' && mode==='test'));
   $('grade').hidden=intro;
   $('play').disabled=false;
   $('play').innerHTML=running ? icon('pause')+'暂停' : icon('play')+
@@ -413,7 +438,7 @@ function speakerButton(id) {
 }
 function renderPaper() {
   const done=current.phase==='done';
-  const learn=mode==='learn';
+  const learn=looping();
   const hiddenHeader=done?'':'<span class="lock">'+icon('lock')+'</span>';
   $('paper').className=done?'completed':learn?'cued':'blind';
   $('columns').innerHTML='<th scope="col">序号</th><th scope="col">听写内容</th><th scope="col">原词'+hiddenHeader+'</th><th scope="col">'+(learn?'中文及词性':'中文释义')+(learn?'':hiddenHeader)+'</th>';
@@ -432,7 +457,7 @@ function renderPaper() {
     if (done || learn) {
       const w=byWord.get(id);
       meaning='<em>'+esc(w.pos)+'</em>'+esc(w.zh);
-      if(done) meaning+=knownButton(id);
+      if(done && mode!=='focus') meaning+=knownButton(id);
       if (done && w.note) meaning+='<small>'+esc(w.note)+'</small>';
     }
     return '<tr><td>'+(i+1)+'</td><td>'+answer+'</td><td>'+original+'</td><td>'+meaning+'</td></tr>';
@@ -457,11 +482,22 @@ function renderResults(){
   const summary=(misses?'已收录 '+misses+' 个错词':'全部正确')+(remaining?' · '+remaining+' 题未播放，未计分':'');
   $('result-text').innerHTML='<strong>答对 '+right+' / '+results.length+'</strong><small>'+summary+'</small>';
   const last=!batch().some(id=>!visibleIds().includes(id));
-  $('rw-from-errors').hidden=mode==='review';
-  $('retry').hidden=!misses || mode==='review';
+  const focused=mode==='focus';
+  $('focus-misses').hidden=mode!=='test' || !misses;
+  if(mode==='test' && misses){
+    const prior=focusDraft(focusSource());
+    const label=focusComplete(prior)?'再练错词循环':prior?'继续错词循环':'错词循环记忆';
+    $('focus-misses').textContent=label+' · '+misses+' 词';
+  }
+  $('rw-from-errors').hidden=mode==='review' || focused;
+  $('retry').hidden=!misses || mode==='review' || focused;
+  $('again').textContent=focused?'再练这组错词':'重练本组';
   let label=groupIndex+1<groups.length?'下一组':'再练本组';
   $('again').hidden=mode==='review' || (mode==='learn' && !last) || (!current.clipped && groupIndex+1===groups.length);
-  if(mode==='review' && !current.clipped) label=misses?'再练错词':'返回错题本';
+  if(focused){
+    $('again').hidden=!focusComplete(current);
+    label=current.clipped?'重听本轮':last?'完成，返回批改':'学习下一个';
+  } else if(mode==='review' && !current.clipped) label=misses?'再练错词':'返回错题本';
   else if(current.clipped) label=mode==='learn'?'重听本轮':'继续未播题';
   else if(mode==='learn' && !last) label='学习下一个';
   $('continue').textContent=label;
@@ -469,7 +505,8 @@ function renderResults(){
 function render(){
   const isErrors=mode==='errors';
   const isReview=mode==='review';
-  const active=isReview?'errors':mode;
+  const focused=mode==='focus';
+  const active=isReview?'errors':focused?'learn':mode;
   document.querySelectorAll('nav button').forEach(btn=>{
     if (btn.dataset.mode===active) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
@@ -493,18 +530,20 @@ function render(){
   document.body.dataset.phase=isErrors?'errors':current.phase;
   if(isErrors){renderErrors();return;}
   const intro=current.phase==='intro',done=current.phase==='done';
-  $('groups').hidden=isReview;
+  $('groups').hidden=isReview || focused;
+  $('to-test').hidden=!focused;
+  $('known-new').hidden=focused;
   $('to-errors').hidden=!isReview;
   $('prev').disabled=groupIndex===0;
   $('next').disabled=groupIndex===groups.length-1;
   $('group').value=String(groupIndex);
   const units=new Set(current.ids.map(id=>byWord.get(id).unit));
   if(!units.size)groups[groupIndex].forEach(id=>units.add(byWord.get(id).unit));
-  $('title').textContent=isReview?'错题重听':units.size>1?'单词与短语综合练习':bank.units[[...units][0]];
+  $('title').textContent=focused?'第 '+(groupIndex+1)+' 组 · 错词循环':isReview?'错题重听':units.size>1?'单词与短语综合练习':bank.units[[...units][0]];
   const finished=current.phase==='finished';
   $('finished').hidden=!finished;
   $('exercise').hidden=finished;
-  $('manage').hidden=!finished || isReview;
+  $('manage').hidden=!finished || isReview || focused;
   $('intro').hidden=!intro;
   renderPace();
   if (finished) {
@@ -533,7 +572,8 @@ function render(){
   }
   controls();
   let note='播放后自动切到下一题，按回车可提前切换。暂停后可批改已播放的题目。';
-  if (intro) note='难词优先。每学一个新词，从本组第一个词开始回顾。';
+  if (mode==='focus') note='仅练本次听错的 '+current.ids.length+' 个词。整组成绩、熟词标记和原循环进度保留。';
+  else if (intro) note='难词优先。每学一个新词，从本组第一个词开始回顾。';
   else if(done) note='点击原词旁的喇叭可重听。对错次数按每次批改累计。';
   else if(mode==='learn') note='听写时保留中文和词性。最后一题填写时间结束后自动批改，按回车可提前交卷。';
   $('foot').innerHTML='<span>'+note+'</span><span>进度保存在当前浏览器</span>';
@@ -559,13 +599,21 @@ function startReview(ids) {
   playAt(0);
 }
 function restartGroup() {
-  setRound(mode,mode==='learn'?nextIntro([]):newRound(batch()));
+  setRound(mode,looping()?nextIntro([]):newRound(batch()));
 }
 function retryMisses() {
   startReview(hardest(current.results.filter(r=>!r.ok).map(r=>r.id)));
 }
 function continueRound() {
   if (current.phase!=='done') return;
+  if(mode==='focus'){
+    if(current.clipped){
+      setRound(mode,newRound(current.ids.slice(),'ready',current.learned,current.run));
+      playAt(0);
+    } else if(focusComplete(current))choose('test');
+    else setRound(mode,nextIntro(visibleIds(),current.run));
+    return;
+  }
   if (current.clipped) {
     if(mode==='learn') {
       const heard=learnable(visibleIds());
@@ -592,9 +640,9 @@ function bind() {
   }));
   $('chapter').onchange=()=>{
     const next=catalog.find(l=>l.chapter===Number($('chapter').value));
-    switchLesson(next.code,mode==='review'?'errors':mode);
+    switchLesson(next.code,mode==='review'?'errors':mode==='focus'?'test':mode);
   };
-  $('section').onchange=()=>switchLesson($('section').value,mode==='review'?'errors':mode);
+  $('section').onchange=()=>switchLesson($('section').value,mode==='review'?'errors':mode==='focus'?'test':mode);
   bindOverview();
   Writing.bind();
   $('group').onchange=()=>choose(mode,Number($('group').value));
@@ -624,6 +672,10 @@ function bind() {
     else sound(visibleIds()[current.index],null,null,$('repeat'));
   };
   $('grade').onclick=()=>{if(!running)score();};
+  $('focus-misses').onclick=()=>{
+    if(mode==='test' && current.phase==='done' && current.results.some(r=>!r.ok))choose('focus',groupIndex,true);
+  };
+  $('to-test').onclick=()=>choose('test');
   $('retry').onclick=retryMisses;
   $('again').onclick=restartGroup;
   $('continue').onclick=continueRound;
@@ -649,7 +701,7 @@ function bind() {
     } else if(i+1<visibleIds().length) {
       $('answer-'+(i+1)).focus({preventScroll:true});
       revealActiveInput();
-    } else if(!running && mode==='learn' && current.heard.length===visibleIds().length) score();
+    } else if(!running && looping() && current.heard.length===visibleIds().length) score();
   });
   window.addEventListener('resize',()=>{if(!running)draw();});
   window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(revealActiveInput));
@@ -740,7 +792,7 @@ function renderPace() {
   const ids=batch();
   const countLabel=count?'已跳过 '+count+' 词':'';
   const msg=current.phase==='finished'?'':elapsed>=1000?'本轮 '+duration(elapsed):
-    mode==='learn'?'本组 '+ids.length+' 词 · 循环 '+sums(ids.length)+' 次':visibleIds().length+' 题';
+    looping()?'本组 '+ids.length+' 词 · 循环 '+sums(ids.length)+' 次':visibleIds().length+' 题';
   $('time-label').textContent=[msg,countLabel].filter(Boolean).join(' · ');
 }
 function filteredErrors() {
@@ -796,7 +848,7 @@ function renderHistory() {
   const scale=work?total/work:1;
   const formatRun=run=>{
     const t=model.measure(run);
-    const name=run.mode==='review'?'错题复习':'第 '+(run.index+1)+' 组 · '+(run.mode==='learn'?'循环记忆':'听写测试');
+    const name=run.mode==='review'?'错题复习':'第 '+(run.index+1)+' 组 · '+(run.mode==='focus'?'错词循环':run.mode==='learn'?'循环记忆':'听写测试');
     const heading='<strong>'+name+'</strong><span>'+(t.estimated?'约 ':'')+duration(t.duration)+'</span>';
     const span=run.rows.length>1?'首末交卷 '+at(run.start,true)+' 至 '+at(run.end,true)+'，相隔 '+duration(t.span):'交卷于 '+at(run.end,true);
     const table=run.rows.map((a,i)=>'<tr><td>'+(i+1)+'</td><td>'+at(a.time,true).split('日 ')[1]+'</td><td>'+a.rows.length+'</td><td>'+a.rows.filter(r=>!r.ok).length+'</td></tr>').join('');
@@ -1079,7 +1131,7 @@ async function switchLesson(code,nextMode,nextGroup){
   if(!storageWarning)notice('');
   $('loading').hidden=true;
   Progress.put(Progress.last,code);
-  const savedMode=['test','learn','errors','review','history','writing'].includes(pref.mode)?pref.mode:'test';
+  const savedMode=['test','learn','focus','errors','review','history','writing'].includes(pref.mode)?pref.mode:'test';
   let destination=nextMode||savedMode;
   if(destination==='review' && !read('draft.review'))destination='errors';
   choose(destination,nextGroup??(groups[pref.groupIndex]?pref.groupIndex:0));

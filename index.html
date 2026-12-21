@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>雅思听写本</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="dictation.css?v=5">
+  <link rel="stylesheet" href="dictation.css?v=6">
 </head>
 <body>
   <header class="header">
@@ -40,6 +40,7 @@
           <label class="picker"><select id="group" aria-label="选择词组"></select><i data-icon="down"></i></label>
           <button id="next" aria-label="下一组"><i data-icon="right"></i></button>
         </div>
+        <button class="outline" id="to-test" hidden>返回听写批改</button>
         <button class="outline" id="to-errors" hidden>返回错题本</button>
       </div>
       <div class="pace">
@@ -93,7 +94,8 @@
           <div class="result-actions">
             <button id="again">重练本组</button>
             <button id="rw-from-errors" class="outline">本组查词义</button>
-            <button id="retry" class="outline">重练错词</button>
+            <button id="retry" class="outline">错词听写</button>
+            <button id="focus-misses" class="outline" hidden>错词循环记忆</button>
             <button id="continue" class="primary"></button>
           </div>
         </div>
@@ -223,10 +225,10 @@
     <noscript>请启用 JavaScript 以播放录音和批改听写。</noscript>
   </main>
   <audio id="audio" preload="auto" playsinline></audio>
-  <script src="practice.js?v=3"></script>
-  <script src="progress.js?v=4"></script>
+  <script src="practice.js?v=4"></script>
+  <script src="progress.js?v=5"></script>
   <script src="reading.js?v=1"></script>
   <script src="writing.js?v=1"></script>
-  <script src="dictation.js?v=4"></script>
+  <script src="dictation.js?v=5"></script>
 </body>
 </html>
