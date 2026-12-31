@@ -1,0 +1,55 @@
+.collector{background:white;border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin:12px 0}
+.collector button,.wordItem button,.deck select{font-size:14px;padding:6px 10px}
+.collector .selectable{font-size:20px;line-height:1.8;user-select:text;-webkit-user-select:text;cursor:text;letter-spacing:.005em}
+.selectable [data-token]{border-radius:4px;cursor:pointer;padding:2px 0}
+.selectable [data-token]:hover{background:#eef3ff}
+.selectable .picked,.selectable .picked:hover{background:#ccebe4;color:#035d4e;box-shadow:0 0 0 2px #ccebe4}
+.selectable ::selection,.selectable::selection{background:#9ed6ce}
+#translation{padding:1px 0 1px 11px;border-left:3px solid #8caccd;color:#365379}
+#sentenceZh{margin:3px 0;font-size:15px}
+#customZh{width:100%;padding:7px;border-radius:7px;border:1px solid var(--line)}
+.chunks{margin:10px 0;gap:6px}
+.chunks:empty,.explain:empty{display:none}
+.chunks button{white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere;color:#2157ac;border-radius:16px;background:#f4f7ff;font-size:13px}
+#selectionTools{padding:12px 0 3px;border-top:1px solid var(--line);margin-top:12px}
+#selectionTools strong,.wordItem strong,.drill .result strong{font-size:20px;line-height:1.45;color:#173a67}
+#selectionTools .flex{margin:9px 0}
+.editWord{gap:7px}
+.editWord input,#spellWord,.editWord select{border:1px solid #bac9df;border-radius:9px;padding:8px 10px;min-width:0;background:white}
+.editWord input{flex:1 1 180px;width:100%;font-size:15px}
+.trim{margin:10px 0}
+.trimGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.trimGrid label{min-width:0;color:var(--muted);font-size:13px}.trimGrid input{width:100%;display:block;margin:8px 0}
+.collector summary,.wordItem summary{color:var(--blue);font-size:14px;cursor:pointer;padding:5px 0}
+button.playing,button.playing:hover:enabled{color:white;background:#0e7461;border-color:#126d61}
+.deck{max-width:900px;margin:0 auto}
+.deck .row{gap:8px}.deck .minor{margin-top:4px}
+.filtersRow{margin:20px 0 8px;padding:10px 0;border-top:1px solid var(--line)}
+.wordItem{padding:18px 0 12px;border-top:1px solid var(--line)}
+.wordItem p,.drill p{margin:8px 0}
+.wordItem details[open]{padding:9px 13px;margin:10px 0;border-radius:10px;background:var(--bg)}
+.wordItem strong{overflow-wrap:anywhere;min-width:0}
+.wordLine{font-size:18px;line-height:1.55}
+.emptyWords{text-align:center;padding:40px 8px}.emptyWords p{margin:12px auto 20px;max-width:435px;color:var(--muted)}
+#spelling{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#spellWord{flex:1 1 240px;font-size:18px;width:100%}
+.playDrill{background:var(--bg);padding:16px;border-radius:12px;margin:16px 0}
+#wordPane,#selectionTools,#pickText{scroll-margin:12px}
+@media(max-width:720px){
+ #tabs{gap:6px 15px}#tabs button{font-size:14px}
+ .collector{padding:11px}.collector .selectable{font-size:18px}
+ .collector .flex,.deck .flex{gap:6px}
+ .collector .row,.deck .row{gap:5px}
+ .deck button,.deck select,.collector button,.collector select{font-size:13px;padding:7px 9px}
+ #translation{padding-left:9px}
+ #selectionTools strong,.wordItem strong{font-size:18px}
+ .editWord input{flex-basis:100%}.trimGrid{grid-template-columns:1fr}
+ .deck .row{align-items:flex-start}
+ .playDrill{padding:10px}
+}
+@media(max-width:380px){#tabs{gap:5px 10px}#tabs button{font-size:13px}.result{padding:10px}.collector{padding:9px}}
+.earNav{margin:15px 0 12px;gap:5px}.earNav button{font-size:14px;padding:6px 10px}
+.earCard h2{margin:15px 0 5px}.earPlay{margin:16px 0;padding:15px}
+.earChoices{display:grid;gap:8px}
+.earChoices button{text-align:left;padding:11px 14px}
+.earChoices button.soft:disabled{opacity:1}
+@media(max-width:510px){#tabs{gap:4px 10px}#tabs button{font-size:13px}#wordTab{white-space:nowrap}}
