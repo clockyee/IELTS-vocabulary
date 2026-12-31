@@ -553,3 +553,56 @@ summary{cursor:pointer}
   #pair-search::placeholder{font-size:13px}
   #pair-found{padding:3px 12px;font-size:13px}
 }
+
+/* Reading vocabulary by passage */
+#writing .rw-tools>.rw-switch:first-child,.bird-controls .rw-switch{flex-wrap:wrap;max-width:100%}
+.bird-heading,.bird-controls,.bird-options,.bird-title,.bird-q,.bird-relation div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bird-heading,.bird-controls{justify-content:space-between;margin:18px 0 12px}
+.bird-controls{margin-top:14px}
+.bird-options select{background:#fff;border:1px solid var(--line);border-radius:9px;appearance:auto;padding:0 10px;min-height:40px}
+.bird-source,.bird-meta,.bird-q small,.bird-title small,.bird-relation small,.bird-guide{font-size:14px;color:var(--muted)}
+.bird-source{margin:0 0 12px}
+#passage-panel{overflow-wrap:anywhere;padding-bottom:30px}
+.bird-card,.bird-result{padding:22px 26px;line-height:1.65}
+.bird-card+.bird-card,.bird-result+.bird-result,.bird-row{border-top:1px solid var(--hair)}
+.bird-meta{font-size:13px}
+.bird-title{margin:3px 0 10px;gap:4px 12px}
+.bird-title h2{font-size:23px;letter-spacing:-.02em}
+.bird-title button,.bird-result button,.bird-row button{color:var(--blue);font-size:14px;min-height:34px}
+.bird-title button{margin-left:auto}
+.bird-zh{font-weight:560}
+.bird-example{font-size:17px;line-height:1.6;max-width:82ch}
+.bird-example mark,.bird-gap{color:#174db5;background:#eaf2ff;padding:1px 3px;border-radius:4px;font-weight:650}
+.bird-explain p{margin-top:6px;color:#516179;font-size:15px}
+.bird-explain strong{color:var(--ink);font-weight:600}
+.bird-relation{padding:12px 16px;margin-top:14px;background:#f6f8fb;border-radius:10px;font-size:15px}
+.bird-relation div{gap:4px 18px;margin-top:4px}
+.bird-relation p{font-size:14px}
+.bird-result summary{color:var(--blue);cursor:pointer;font-size:14px}
+.bird-result p{margin:7px 0}
+.bird-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,38%) 54px;gap:12px;padding:11px 22px;align-items:center}
+.bird-q{flex-wrap:nowrap;align-items:baseline;line-height:1.6}
+.bird-q>small{min-width:24px}
+.bird-q strong{font-size:17px;font-weight:560}
+.bird-row input{min-width:0;width:100%;font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.bird-row:focus-within{background:#f5f8ff}
+.bird-row button[aria-pressed=true],.bird-miss{color:var(--red)}
+.bird-ok{color:var(--green)}
+.bird-guide{background:#f9fafc;padding:11px 22px}
+.bird-cloze .bird-row{grid-template-columns:minmax(0,1fr) minmax(155px,24%) 54px}
+@media(max-width:740px){
+  .bird-row,.bird-cloze .bird-row{grid-template-columns:minmax(0,1fr) 48px;gap:6px 10px;padding:12px 14px}
+  .bird-row .bird-q{grid-column:1/-1}
+  .bird-card,.bird-result{padding:15px}
+  .bird-title h2{font-size:21px}
+  .bird-example{font-size:16px}
+  .bird-zh{order:4;width:100%;font-size:15px}
+  .bird-heading h1{font-size:21px}
+  .bird-controls .rw-switch{width:100%;justify-content:space-between}
+  .bird-controls .rw-switch button{flex:1 0 auto;font-size:13px;padding-inline:4px}
+  .bird-source,.bird-guide{font-size:13px}
+}
+@media(max-width:380px){
+  .bird-controls .rw-switch button{font-size:12px;padding-inline:2px}
+  #writing .rw-tools>.rw-switch:first-child button{font-size:12px;padding-inline:5px}
+}

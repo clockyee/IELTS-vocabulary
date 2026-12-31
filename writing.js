@@ -7,7 +7,7 @@ const Writing = (() => {
   const maxBook=Math.ceil(ReadingWords.length/size);
   const indices=n=>Array.from({length:n},(_,i)=>i);
   let book=true, page=0, direction='cn', state, words, direct=false;
-  let view='study';
+  let view='study', passage=false;
   const paired=()=>book && view!=='words';
   const idx=()=>book?page:groupIndex;
   const other=()=>direction==='cn'?'en':'cn';
@@ -22,6 +22,7 @@ const Writing = (() => {
   const hasInput=a=>a===null || !!a.trim();
   function valid(k,v,lessons){
     if(!v || !Number.isSafeInteger(v.updatedAt) || v.updatedAt<0)return false;
+    if(k.startsWith(PassageStudy.prefix))return PassageStudy.valid(k,v);
     if(k.startsWith(PairStudy.prefix))return PairStudy.valid(k,v);
     if(k===pref)return typeof v.book==='boolean' && ['cn','en'].includes(v.direction)
       && Number.isInteger(v.page) && v.page>=0 && v.page<maxBook;
@@ -39,7 +40,7 @@ const Writing = (() => {
     state.updatedAt=Date.now();
     Progress.put(storage(),state);
   }
-  function preference(){Progress.put(pref,{book,page,direction,view,updatedAt:Date.now()});}
+  function preference(){Progress.put(pref,{book,page,direction,view,passage,updatedAt:Date.now()});}
   function clearLink(){
     if(!direct)return;
     direct=false;
@@ -47,20 +48,23 @@ const Writing = (() => {
   }
   function link(){
     const params=new URLSearchParams(location.hash.slice(1));
+    if(params.get('passage')==='birds'){
+      passage=true;direct=true;PassageStudy.route(params.get('view'));return {};
+    }
     const n=Number(params.get('reading')),i=Number(params.get('group')||1);
     const target=catalog.find(l=>l.code===params.get('wang'));
     if(target && Number.isInteger(i) && i>=1 && i<=target.groups){
-      book=false;direction='cn';direct=true;
+      passage=false;book=false;direction='cn';direct=true;
       return {code:target.code,index:i-1};
     }
     if(!(Number.isInteger(n) && n>=1 && n<=maxBook))return false;
     view=['words','quiz'].includes(params.get('view'))?params.get('view'):'study';
     page=PairStudy.open(n-1,params.get('focus'),params.get('tier'));
-    book=true;direction='cn';direct=true;return {};
+    passage=false;book=true;direction='cn';direct=true;return {};
   }
   function init(){
     const p=Progress.get(pref);
-    if(p && valid(pref,p)){book=p.book;page=p.page;direction=p.direction;if(['words','study','quiz'].includes(p.view))view=p.view;}
+    if(p && valid(pref,p)){passage=p.passage===true;book=p.book;page=p.page;direction=p.direction;if(['words','study','quiz'].includes(p.view))view=p.view;}
     return link();
   }
   function english(s){return normalize(s).replace(/[.。!！]+$/g,'').trim();}
@@ -97,7 +101,7 @@ const Writing = (() => {
     PairStudy.open(i);page=i;render();window.scrollTo(0,0);
   }
   function switchTo(isBook,d){
-    clearLink();book=isBook;direction=d;render();
+    clearLink();passage=false;book=isBook;direction=d;render();
   }
   function start(ids,d=direction){
     if(!ids.length)return;
@@ -173,6 +177,15 @@ const Writing = (() => {
   }
   function render(){
     stopAudio();
+    $('passage-panel').hidden=!passage;
+    $('writing').querySelector('.heading').hidden=passage;
+    $('rw-passage').setAttribute('aria-pressed',String(passage));
+    if(passage){
+      for(const id of ['scope','rw-direction','pair-tabs','pair-panel','rw-sheet','rw-note'])$(id).hidden=true;
+      for(const id of ['rw-book','rw-bank'])$(id).setAttribute('aria-pressed','false');
+      PassageStudy.render();preference();return;
+    }
+    $('passage-panel').replaceChildren();
     if(direct && !book && new URLSearchParams(location.hash.slice(1)).get('wang')!==lesson.code)clearLink();
     $('scope').hidden=book;
     words=book?ReadingWords.slice(page*size,(page+1)*size):groups[groupIndex].map(i=>byWord.get(i));
@@ -214,11 +227,13 @@ const Writing = (() => {
     const changeView=(next,p=page)=>{clearLink();page=p;view=next;render();window.scrollTo(0,0);};
     for(const tab of $('pair-tabs').children)tab.onclick=()=>changeView(tab.dataset.pairTab);
     PairStudy.bind(changeView);
+    PassageStudy.bind();
+    $('rw-passage').onclick=()=>{clearLink();passage=true;PassageStudy.route('study');render();};
     $('rw-book').onclick=()=>switchTo(true,direction);
     $('rw-bank').onclick=()=>switchTo(false,direction);
     $('rw-cn').onclick=()=>switchTo(book,'cn');
     $('rw-en').onclick=()=>switchTo(book,'en');
-    $('rw-from-errors').onclick=()=>{book=false;direction='cn';choose('writing');};
+    $('rw-from-errors').onclick=()=>{clearLink();passage=false;book=false;direction='cn';choose('writing');};
     const move=delta=>{if(!paired() || !PairStudy.step(delta,view))go(idx()+delta);};
     $('rw-prev').onclick=()=>move(-1);
     $('rw-next').onclick=$('rw-forward').onclick=()=>move(1);

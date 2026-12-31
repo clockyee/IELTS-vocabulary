@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>雅思听写本</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="dictation.css?v=7">
+  <link rel="stylesheet" href="dictation.css?v=8">
 </head>
 <body>
   <header class="header">
@@ -111,7 +111,7 @@
     <section id="writing" aria-label="双向读写" hidden>
       <div class="rw-tools">
         <div class="rw-switch" role="group" aria-label="读写词库">
-          <button id="rw-book">阅读真经</button><button id="rw-bank">王陆听写词</button>
+          <button id="rw-book">阅读真经</button><button id="rw-passage">阅读做题词汇</button><button id="rw-bank">王陆听写词</button>
         </div>
         <div class="rw-switch" id="pair-tabs" role="group" aria-label="真经练习" hidden>
           <button data-pair-tab="study">同组背诵</button><button data-pair-tab="quiz">乱序测试</button><button data-pair-tab="words">主词读写</button>
@@ -120,6 +120,7 @@
           <button id="rw-cn">英译中</button><button id="rw-en">中译英</button>
         </div>
       </div>
+      <section id="passage-panel" aria-label="阅读做题词汇" hidden></section>
       <div class="heading">
         <div><h1 id="rw-title"></h1><p class="guide" id="rw-label"></p></div>
         <div class="groups">
@@ -234,7 +235,9 @@
   <script src="reading.js?v=2"></script>
   <script src="pairdata.js?v=1"></script>
   <script src="pairs.js?v=1"></script>
-  <script src="writing.js?v=2"></script>
+  <script src="passages.js?v=1"></script>
+  <script src="passagestudy.js?v=1"></script>
+  <script src="writing.js?v=3"></script>
   <script src="dictation.js?v=5"></script>
 </body>
 </html>
