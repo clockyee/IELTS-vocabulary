@@ -33,6 +33,7 @@ function save(){
 function start(lesson){
  if(words.visible())words.close();stop();release();
  data=lesson;parts=data.parts;qs=data.questions;
+ earItems=buildEarItems();
  let prev={};
  try{prev=JSON.parse(localStorage.getItem(prefix+data.id))||{}}catch{}
  st=Object.assign({marks:{},attempt:{},dict:{},draft:{},only:qs.some(q=>!q.ok),stars:false},prev);
@@ -40,9 +41,10 @@ function start(lesson){
  mode=qs.length&&['q','d','r'].includes(st.mode)?st.mode:qs.length?'q':'d';
  part=parts[st.part]?st.part:0;idx=parts[part].lines[st.idx]?st.idx:0;
  rate=st.rate||1;reps=st.reps||1;shown=graded=one=false;
- if(mode==='q')locate();
+ if(location.hash==='#chunks'||st.mode==='f')chooseEar(true);
+ else if(mode==='q')locate();
  document.title=data.title+' · IELTS Listening';
- $('intro').innerHTML=data===sample?'<div class="row"><div><h2>逐句听写，听完自动停</h2><p>下方可试听 5 句设备朗读。导入私人练习文件后，可重听真题、核对答案。文件只在本机读取。</p></div>'+btn('load','选择精听文件','primary')+'</div>':'';
+ $('intro').innerHTML=data===sample?'<div class="row"><div><h2>逐句听写，听完自动停</h2><p>试做 4 道 Part 3 意群题，或听写海边散步的 5 句话。要听自己的原声，选择本机精听文件即可。</p></div>'+btn('load','选择精听文件','primary')+'</div>':'';
  $('eyebrow').textContent=data===sample?'示例练习  /  设备朗读':qs.length?'听力复盘  /  '+parts.length+' PARTS  ·  '+allCount()+' 句':'本机录音  /  逐句听写';
  $('heading').textContent=data.title;
  render();
@@ -51,9 +53,17 @@ function locate(){part=qs[num].p;idx=qs[num].l}
 const questionList=()=>qs.map((q,i)=>i).filter(i=>!st.only||!qs[i].ok);
 const marked=()=>Object.keys(st.marks).filter(k=>st.marks[k]).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 function updateHeader(){
+ if(data===sample){
+  $('heading').textContent=part===1?'校园调研 · Part 3':'A walk by the sea';
+  $('intro').querySelector('h2').textContent=mode==='f'?'先抓动作和原因，再回到原速':'逐句听写，听完自动停';
+ }
+ if(mode!=='f'&&location.hash==='#chunks'){
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ }
+
  const metric=(n,s)=>'<div class="metric"><strong>'+n+'</strong>'+s+'</div>';
  $('numbers').innerHTML=(qs.length?metric(qs.filter(q=>q.ok).length+' / '+qs.length,'首答')+metric(Object.keys(st.attempt).length,'已复听'):'')+metric(Object.keys(st.dict).length+' / '+allCount(),'已听写');
- $('tabs').innerHTML=(qs.length?btn('mode-q','重听答题',active(mode==='q')):'')+btn('mode-d','逐句听写',active(mode==='d'))+(qs.length?btn('mode-r','答题对照',active(mode==='r')):'')+(earRows().length?btn('mode-f','意群训练',active(mode==='f')):'')+'<button id="wordTab">错词集 '+words.count()+'</button>';
+ $('tabs').innerHTML=(qs.length?btn('mode-q','重听答题',active(mode==='q')):'')+btn('mode-d','逐句听写',active(mode==='d'))+(qs.length?btn('mode-r','答题对照',active(mode==='r')):'')+btn('mode-f','意群训练',active(mode==='f'))+'<button id="wordTab">错词集 '+words.count()+'</button>';
  $('wordTab').onclick=words.open;
 }
 function side(){
@@ -146,34 +156,123 @@ function review(){
  return '<div class="card"><div class="row"><h2>首答记录</h2>'+btn('toggle',shown?'隐藏答案':'展开答案与错因','soft')+'</div><p class="minor">点击题号回到原声。二答不改变首答分数。</p><div class="scroll"><table><thead><tr><th>题号</th><th>首答</th><th>参考答案</th><th>二答</th><th>考点</th><th>定位</th></tr></thead><tbody>'+
  questionList().map(i=>{let q=qs[i],r=st.attempt[i];return '<tr><td>'+btn('q'+i,'Q'+(i+1),'link')+'</td><td class="'+(q.ok?'ok':'miss')+'">'+(q.ok?'✓ ':'× ')+esc(q.mine||'未填')+'</td><td>'+(shown?esc(q.answer):'•••')+'</td><td>'+(r?esc(r.text||'已查看'):'—')+'</td><td>'+(shown?esc(q.tag):'—')+'</td><td>'+fmt(parts[q.p].lines[q.l].a)+'</td></tr>'}).join('')+'</tbody></table></div></div>';
 }
-function earRows(){return qs.map((q,i)=>q.ear?i:-1).filter(i=>i>=0)}
-function earSide(){
- const rows=earRows();
- $('side').innerHTML='<div class="row"><h3>先听意思</h3><small>已练 '+rows.filter(n=>st.ear?.[n]!=null).length+' / '+rows.length+'</small></div><div class="flex earNav">'+rows.map(n=>btn('ear-'+n,'Q'+(n+1)+(st.ear?.[n]!=null?' ✓':''),active(n===num)?'primary':'')).join('')+'</div><p class="minor">只练句意，不影响首答成绩。选完看中文和短语，再回原速听整句。</p>'
+// Original practice material. The sample uses device speech, never an imported recording.
+const campus=[
+ ["I thought we could interview everyone in the lab, but actually we only need the team leaders.",
+  "我本想采访实验室所有人，不过其实我们只需要采访各组负责人。","only need the team leaders","只需要各组负责人",
+  "他们最后打算采访谁？",["实验室的所有人","各组负责人","刚入组的学生"],1,"I thought 引出原来的想法。听到 but actually 后，跟住 only need 后面的人。"],
+ ["Even though the survey was short, hardly anyone replied because the link had expired.",
+  "虽然问卷很短，链接却已失效，所以几乎没人回复。","the link had expired","链接已失效",
+  "为什么几乎没人回复问卷？",["问卷太长","调查时间太短","链接已失效"],2,"先放过 even though 引出的背景。because 后面的整组词才解释原因。"],
+ ["So we asked the tutors to share a new link, which doubled the response rate.",
+  "于是我们请导师转发新链接，回复率提高到原来的两倍。","share a new link","转发新链接",
+  "他们请导师做了什么？",["转发新链接","把调查时间延长一倍","替学生填写问卷"],0,"先抓 asked 谁、to 做什么。which 后面是结果，别用结果代替动作。"],
+ ["For the next round, let's recruit students with some experience of fieldwork.",
+  "下一轮，咱们招一些有实地调查经验的学生吧。","some experience of fieldwork","一些实地调查经验",
+  "下一轮招募学生有什么要求？",["有过实地调查经验","能带领其他学生","从未参加过调研"],0,"students 只说了招谁。继续听 with 后面的限制条件，别太早落笔。"]
+];
+sample.parts.push({name:'Part 3 专项 · 校园调研',lines:campus.map(([text,zh,chunk,meaning],i)=>({
+ text,zh,gloss:{[chunk]:meaning},a:i*9,b:i*9+9,who:'English'
+}))});
+const earTokens=text=>Array.from(text.matchAll(/[a-zA-Z0-9]+(?:[’'][a-zA-Z0-9]+|,(?=\d)\d+)*/g));
+function demoItems(){
+ return campus.map(([text,,phrase,,prompt,options,answer,tip],i)=>{
+  const first=earTokens(text.slice(0,text.indexOf(phrase))).length;
+  return {id:i,key:'demo-'+i,p:1,l:i,ear:{first,last:first+earTokens(phrase).length-1,prompt,options,answer,tip}};
+ })
 }
-function goEar(n){
- if(!qs[n]?.ear)return;
- stop();mode='f';num=n;locate();graded=false;shown=false;one=true;
- render();topCard()
+// Match listening cues inside an older local import without copying its transcript to the site.
+function cueExercise(l){
+ const ts=earTokens(l.text),at=w=>ts.findIndex(x=>x[0].toLowerCase()===w);
+ const drill=(first,last,prompt,options,answer,tip)=>({first,last,prompt,options,answer,tip});
+ if(/^but actually\b/i.test(l.text)&&at('profitable')>1)
+  return drill(0,1,'听到这里，导师接下来在做什么？',['重复前面的判断','修正讨论的重点','结束讨论'],1,'先抓转折。听见 but actually，暂时放下之前的推测，等导师讲完关键条件。');
+ if(/^even though\b/i.test(l.text)&&at('because')>0&&at('ignored')>at('because')&&at('customers')>at('ignored'))
+  return drill(at('ignored'),at('customers'),'推广效果差的原因是什么？',['忽略当地顾客的需求','品牌形象变差','产品没达到标准'],0,'让步部分说的是已经做好的事。because 后面才是原因。');
+ if(at('negotiating')>=0&&at('distributors')>at('negotiating')&&at('prices')>0)
+  return drill(at('negotiating'),at('distributors'),'他们采取了什么行动？',['减少雇员人数','更换供货商','与经销商谈价'],2,'先复述动作和对象，再听后面的成本变化。');
+ if(at('recruiting')>=0&&at('experienced')>at('recruiting')&&at('staff')>at('experienced'))
+  return drill(at('recruiting'),at('staff'),'他们开始如何调整人员？',['频繁换人','招聘经验更丰富的人','扩大培训规模'],1,'先听动作，继续听修饰人员的词。');
+}
+// With no authored question, use the learner's own caption for a blind repeat and self-check.
+let earItems=[],earAt=0;
+function buildEarItems(){
+ if(data===sample)return demoItems();
+ const set=qs.flatMap((q,id)=>{
+  const ear=q.ear||cueExercise(parts[q.p].lines[q.l]);
+  return ear?[{id,key:id,p:q.p,l:q.l,ear,question:true}]:[];
+ });
+ if(set.length)return set;
+ return parts.flatMap((p,k)=>p.lines.map((l,i)=>({p:k,l:i,key:'line-'+k+'-'+i})))
+  .map((item,id)=>({...item,id}));
+}
+function chooseEar(resume=false){
+ const prev=earItems.find(x=>x.key===st.lastEar);
+ const next=earItems.find(x=>st.ear?.[x.key]==null);
+ const here=earItems.find(x=>x.p===part&&x.l===idx);
+ const target=(resume&&prev)||(!earItems[0].ear&&here)||next||prev||earItems[0];
+ setEar(target)
+}
+function setEar(item){
+ earAt=earItems.indexOf(item);st.lastEar=item.key;
+ mode='f';part=item.p;idx=item.l;if(item.question)num=item.id;
+ graded=shown=false;one=true
+}
+function goEar(id){
+ const item=earItems.find(x=>x.id===id);if(!item)return;
+ stop();setEar(item);render();topCard()
+}
+function earSide(){
+ const current=earItems[earAt],fixed=!!current.ear;
+ const done=x=>st.ear?.[x.key]!=null;
+ const rows=earItems.length<=30?earItems:earItems.slice(Math.max(0,earAt-6),earAt+7);
+ const nav=rows.map(x=>btn('ear-'+x.id,(x.question?'Q'+(x.id+1):fixed?'第 '+(x.l+1)+' 句':(x.p+1)+'·'+(x.l+1))+(done(x)?' ✓':''),x===current?'primary':'')).join('');
+ $('side').innerHTML=`<div class="row"><h3>先听意思</h3><small>已练 ${earItems.filter(done).length} / ${earItems.length}</small></div>
+  <div class="flex earNav">${nav}</div><p class="minor">${fixed?'先选意思，再听一遍原速。这里的选择不影响听写或首答成绩。':'先用中文复述，再看原文自查。选中听不清的词组，可以调节片段、加入错词集。'}</p>`
+}
+function earFocus(line,r){
+ const ts=earTokens(line.text);
+ if(!ts.length)return {a:line.a,b:line.b,phrase:line.text};
+ let first=r?.first,last=r?.last;
+ if(first==null||!ts[first]||!ts[last]){
+  // Prefer a complete clause; a short caption may already be one meaning unit.
+  const cue=ts.findIndex((m,i)=>i>0&&i+2<ts.length&&/^(but|because|instead|so|which|although|however|until|unless)$/i.test(m[0]));
+  const split=ts.findIndex((m,i)=>i>0&&i+2<ts.length&&/[,;:—]/.test(line.text.slice(ts[i-1].index+ts[i-1][0].length,m.index)));
+  first=cue>0?cue:split>0?split:0;last=ts.length-1;
+  for(let i=first+2;i<ts.length-1;i++){
+   if(/[,;:.!?—]/.test(line.text.slice(ts[i].index+ts[i][0].length,ts[i+1].index))){last=i;break}
+  }
+ }
+ const lo=ts[first].index,hi=ts[last].index+ts[last][0].length;
+ const position=i=>line.a+(line.b-line.a)*i/line.text.length;
+ const exact=line.times?.length===ts.length;
+ return {first,last,phrase:line.text.slice(lo,hi),exact,
+  a:Math.max(line.a,exact?line.times[first][0]-.055:position(lo)-.18),
+  b:Math.min(line.b,exact?line.times[last][1]+.065:position(hi)+.18)}
 }
 function earCard(){
- const q=qs[num],r=q.ear,rows=earRows(),n=rows.indexOf(num),line=getLine();
- const has=graded&&st.ear?.[num]!=null,s=st.ear?.[num];
- const first=parts[part].lines[Math.max(0,idx-2)];
- const a=Math.max(line.a,line.times[r.first][0]-.055),b=Math.min(line.b,line.times[r.last][1]+.065);
- const card=$('practice');
- card.innerHTML=`<div class="card earCard"><div class="row"><div class="crumb">Part ${part+1}　/　Q${num+1}　·　${n+1} / ${rows.length}</div>${btn('backQ','回原题','link')}</div>
-  <h2>${esc(r.prompt)}</h2><p class="minor">先听上下文，心里用几个字回答。没抓住时单听短语，再回到原速。</p>
-  <div class="player earPlay"><div class="flex">${btn('play','▶　听上下文','play')}${btn('earSlice','只听短语')}${btn('earSlow','短语 0.8×')}${btn('normal','原速整句')}</div></div>
-  <div class="earChoices">${r.options.map((text,k)=>btn('earPick'+k,esc(text),has&&s===k?'soft':'',has)).join('')}</div>
-  ${has?`<div class="result"><strong class="${s===r.answer?'ok':'miss'}">${s===r.answer?'听懂了':'再听一次，重点是'} · ${esc(r.options[r.answer])}</strong><p>${esc(r.tip)}</p>${words.result(part,idx)}</div>`:''}
-  <div class="row actions">${btn('ear-'+num,'重新盲听')}${btn('ear-'+rows[(n+1)%rows.length],n===rows.length-1?'再来一轮':'下一句 →','soft')}</div></div>`;
- const hear=()=>play(0,[{a:first.a,b:line.b}],1,true);
- card.querySelector('.play').onclick=e=>{e.stopPropagation();if(running)stop();else hear()};
+ const current=earItems[earAt],r=current.ear,line=getLine(),focus=earFocus(line,r),s=st.ear?.[current.key];
+ const first=Math.max(0,idx-2),lines=parts[part].lines.slice(first,idx+1);
+ const cap=data===sample?'Part 3 示例 · 设备朗读':('Part '+(part+1)+'　/　'+(current.question?'Q'+(num+1):'第 '+(idx+1)+' 句'));
+ const card=$('practice'),next=earItems[(earAt+1)%earItems.length];
+ const answer=r?`<strong class="${s===r.answer?'ok':'miss'}">${s===r.answer?'听懂了':'再听一次，重点是'} · ${esc(r.options[r.answer])}</strong><p>${esc(r.tip)}</p>`:
+  `<div class="flex">${btn('earPick1','听懂了',s===1?'primary':'')}${btn('earPick0','还要练',s===0?'soft':'')}</div>`;
+ card.innerHTML=`<div class="card earCard"><div class="row"><div class="crumb">${cap}　·　${earAt+1} / ${earItems.length}</div>${current.question?btn('backQ','回原题','link'):btn('mode-d','听写本句','link')}</div>
+  <h2>${esc(r?.prompt||'这一句在说什么？')}</h2><p class="minor">先听上下文，用几个字复述。没抓住就单听短语，再回到原速。</p>
+  <div class="player earPlay"><div class="flex">${btn('play','▶　听上下文','play')}${btn('earSlice','只听短语')}${btn('earSlow','短语 0.8×')}${btn('normal','原速整句')}</div>
+  ${data!==sample&&!focus.exact?'<small>此材料只有句级时间，短语范围为估算。核对后可以调整起止位置。</small>':''}</div>
+  ${r?'<div class="earChoices">'+r.options.map((text,k)=>btn('earPick'+k,esc(text),graded&&s===k?'soft':'',graded)).join('')+'</div>':(!graded?btn('earReveal','我复述完了，核对原文','soft'):'')}
+  ${graded?`<div class="result">${answer}${words.result(part,idx)}</div>`:''}
+  <div class="row actions">${btn('ear-'+current.id,'重新盲听')}${btn('ear-'+next.id,earAt===earItems.length-1?'再来一轮':'下一句 →','soft')}</div></div>`;
+ card.querySelector('.play').onclick=e=>{
+  e.stopPropagation();if(running)return stop();
+  play(0,lines.map(l=>({a:l.a,b:l.b})),1,true,lines.map(l=>l.text).join(' '));
+ };
  for(const [action,speed] of [['earSlice',1],['earSlow',.8]]){
-  card.querySelector('[data-act='+action+']').onclick=e=>{e.stopPropagation();play(0,[{a,b}],speed,true)}
+  card.querySelector('[data-act='+action+']').onclick=e=>{e.stopPropagation();play(0,[focus],speed,true,focus.phrase)}
  }
- words.bind();if(has)card.querySelector('.collector').selectRange(r.first,r.last)
+ words.bind();
+ if(graded&&focus.first!=null)card.querySelector('.collector').selectRange(focus.first,focus.last)
 }
 function render(){
  updateHeader();
@@ -268,7 +367,7 @@ function paint(){
  $('clock').textContent=(running&&reps!==1?'第 '+(loops+1)+' 遍 · ':'')+now+' – '+fmt(rs.at(-1).b);
 }
 window.addEventListener('resize',()=>{paint();centerCurrent()});
-function play(offset=0,custom=null,speed=rate,once=false){
+function play(offset=0,custom=null,speed=rate,once=false,spoken=''){
  stop();const token=version;loops=0;
  selected=custom;const rs=selected||ranges(),duration=total(rs);
  pos=Math.max(0,Math.min(offset,duration-.05));running=true;playState();
@@ -283,7 +382,7 @@ function play(offset=0,custom=null,speed=rate,once=false){
   if(version!==token)return;
   if(data===sample){
    if(!window.speechSynthesis)return fail('当前浏览器没有语音朗读，可导入录音练习。');
-   const u=new SpeechSynthesisUtterance(getLine().text);
+   const u=new SpeechSynthesisUtterance(spoken||getLine().text);
    u.lang='en-GB';u.rate=speed*.93;u.onend=end;u.onerror=()=>fail('设备朗读不可用，可切换浏览器或导入练习文件。');
    window.speechSynthesis.speak(u);return;
   }
@@ -341,6 +440,11 @@ function goLine(p,i,autoplay=true){
  render();topCard();focusInput();if(autoplay)play();
 }
 function step(v){
+ if(mode==='f'){
+  const target=earItems[earAt+v];
+  if(target)goEar(target.id);else message('已到本组边界');
+  return
+ }
  if(mode==='q'){let l=questionList(),n=l[l.indexOf(num)+v];if(n!=null)goQ(n);else message(v>0?'已到本组最后一题':'已到第一题')}
  if(mode==='d'){
   if(st.stars){let ks=marked(),k=ks[ks.indexOf(lineId())+v];if(k)goLine(...k.split('-').map(Number));else message('已到标记列表边界');return}
@@ -362,10 +466,11 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-close]')){e.target.closest('dialog').close();return}
  const a=e.target.closest('[data-act]')?.dataset.act;if(!a)return;
  if(words.visible()&&a.startsWith('mode-'))words.close();
- if(a==='mode-f')return goEar(earRows().find(n=>st.ear?.[n]==null)??earRows()[0]);
+ if(a==='mode-f'){changed=true;stop();chooseEar(mode==='f');render();topCard();return}
+ if(a==='earReveal'&&mode==='f'){stop();graded=true;render();return}
  if(/^ear-\d+$/.test(a))return goEar(+a.slice(4));
  if(/^earPick\d+$/.test(a)&&mode==='f'){
-  stop();(st.ear??={})[num]=+a.slice(7);graded=true;render();return
+  stop();(st.ear??={})[earItems[earAt].key]=+a.slice(7);graded=true;render();return
  }
  if(/^q\d+$/.test(a))return goQ(+a.slice(1));
  if(/^l\d+-\d+$/.test(a))return goLine(...a.slice(1).split('-').map(Number));
@@ -375,7 +480,7 @@ document.addEventListener('click',e=>{
  case 'load':$('bundle').click();break;
  case 'mode-q':goQ(num);break;
  case 'mode-r':stop();mode='r';shown=false;render();break;
- case 'mode-d':if(mode!=='d'){st.stars=false;if(qs.length)locate();goLine(part,idx,false)}break;
+ case 'mode-d':if(mode!=='d'){st.stars=false;if(qs.length&&mode!=='f')locate();goLine(part,idx,false)}break;
  case 'dictate':case 'before':st.stars=false;goLine(part,a==='before'?Math.max(0,idx-2):idx);break;
  case 'backQ':goQ(num);break;
  case 'paper':$('paper').src=data.pages[qs[num].page];$('scan').showModal();break;
@@ -401,7 +506,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){stop();paint()}
  if(e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
  if(e.key==='Enter'&&!e.shiftKey){
-  if(e.ctrlKey||e.metaKey){e.preventDefault();play()}
+  if(e.ctrlKey||e.metaKey){e.preventDefault();if(mode==='f'){stop();playBtn().click()}else play()}
   else if(e.target===$('answer')){e.preventDefault();graded?step(1):check(false)}
  }
 });
@@ -474,10 +579,12 @@ function readCaptions(s){
 const fileData=f=>new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(f)});
 let changed=false;
 async function importFile(get){
+ const wasTraining=mode==='f';
  changed=true;
  try{
   $('err').textContent='正在读取本机文件…';
   const lesson=await get();start(lesson);
+  if(wasTraining&&mode!=='f'){chooseEar(true);render()}
   if($('files').open)$('files').close();
   $('err').textContent='';window.scrollTo(0,0);
   try{await cache('put',lesson);message('练习已载入，仅保存在此浏览器。')}
@@ -507,6 +614,12 @@ $('forget').onclick=async()=>{
  try{Object.keys(localStorage).filter(k=>k.startsWith(prefix)).forEach(k=>localStorage.removeItem(k))}catch{}
  $('track').value=$('captions').value='';$('files').close();start(builtIn?validate(JSON.parse(builtIn.textContent)):sample);
 };
+window.addEventListener('hashchange',()=>{
+ if(location.hash==='#chunks'&&data){
+  if(words.visible())words.close();
+  stop();chooseEar(true);render();topCard()
+ }
+});
 if(builtIn)start(validate(JSON.parse(builtIn.textContent)));
 else{
  start(sample);
